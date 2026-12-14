@@ -20,7 +20,7 @@ namespace wubi::win {
 
 namespace {
 
-constexpr wchar_t kStatusBarClass[] = L"MoYunWubi86_StatusBar";
+constexpr wchar_t kStatusBarClass[] = L"UdonWubi86_StatusBar";
 constexpr float kBarDipW = 188.0f;
 constexpr float kBarDipH = 38.0f;
 
@@ -414,7 +414,7 @@ void StatusBarWindow::render() {
     render_target_->DrawRoundedRectangle(outer, border_brush.Get(), 1.25f);
 
     const wchar_t* labels[4] = {
-        L"墨",
+        L"乌",
         chinese_mode_ ? L"中" : L"英",
         L"+词",
         L"词库",

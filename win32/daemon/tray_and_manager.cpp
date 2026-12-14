@@ -13,9 +13,9 @@ namespace wubi::win {
 
 namespace {
 
-constexpr wchar_t kHostClass[] = L"MoYunWubi86_Host";
-constexpr wchar_t kManagerClass[] = L"MoYunWubi86_Manager";
-constexpr wchar_t kQuickAddClass[] = L"MoYunWubi86_QuickAdd";
+constexpr wchar_t kHostClass[] = L"UdonWubi86_Host";
+constexpr wchar_t kManagerClass[] = L"UdonWubi86_Manager";
+constexpr wchar_t kQuickAddClass[] = L"UdonWubi86_QuickAdd";
 constexpr int kHotkeyQuickAddId = 1;
 constexpr UINT_PTR kWatchTimerId = 2001;
 constexpr UINT_PTR kStatusHideTimerId = 2002;
@@ -161,7 +161,7 @@ bool TrayAndManager::create(bool show_manager_on_start) {
     RegisterClassExW(&wcq);
 
     host_hwnd_ = CreateWindowExW(
-        0, kHostClass, L"MoYunWubi86_DaemonHost", WS_OVERLAPPEDWINDOW,
+        0, kHostClass, L"UdonWubi86_DaemonHost", WS_OVERLAPPEDWINDOW,
         0, 0, 0, 0, HWND_MESSAGE, nullptr, hinst_, this);
     if (!host_hwnd_) {
         return false;
@@ -205,7 +205,7 @@ void TrayAndManager::set_tray_visible(bool visible) {
         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         nid.uCallbackMessage = WM_APP_TRAY_ICON;
         nid.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-        wcscpy_s(nid.szTip, L"墨韵五笔86 (Ctrl+Alt+A 快速加词)");
+        wcscpy_s(nid.szTip, L"乌冬五笔86 (Ctrl+Alt+A 快速加词)");
         tray_added_ = Shell_NotifyIconW(NIM_ADD, &nid) != FALSE;
     } else if (!visible && tray_added_) {
         NOTIFYICONDATAW nid{};
@@ -479,7 +479,7 @@ void TrayAndManager::show_tray_menu(const POINT* anchor) {
     AppendMenuW(menu, MF_STRING, ID_TRAY_OPEN_FILE, L"打开自定义词库文件 (user_phrases.txt)");
     AppendMenuW(menu, MF_STRING, ID_TRAY_RELOAD, L"立即重载词库");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, ID_TRAY_EXIT, L"退出墨韵五笔86");
+    AppendMenuW(menu, MF_STRING, ID_TRAY_EXIT, L"退出乌冬五笔86");
 
     SetForegroundWindow(host_hwnd_);
     TrackPopupMenu(menu, TPM_RIGHTBUTTON, pt.x, pt.y, 0, host_hwnd_, nullptr);
@@ -490,7 +490,7 @@ void TrayAndManager::create_manager_window() {
     manager_hwnd_ = CreateWindowExW(
         0,
         kManagerClass,
-        L"墨韵五笔86 工作台 — 自定义词组 & 即时试打",
+        L"乌冬五笔86 工作台 — 自定义词组 & 即时试打",
         WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -621,7 +621,7 @@ void TrayAndManager::create_quickadd_window() {
     quickadd_hwnd_ = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         kQuickAddClass,
-        L"极速添加自定义词组 (墨韵五笔86)",
+        L"极速添加自定义词组 (乌冬五笔86)",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
         CW_USEDEFAULT,
         CW_USEDEFAULT,

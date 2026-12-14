@@ -110,7 +110,7 @@ def main() -> None:
     sorted_items = sorted(merged.items(), key=lambda kv: (-kv[1], kv[0]))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as out:
-        out.write("# Modern high-frequency Chinese phrases for MoYun Wubi86\n")
+        out.write("# Modern high-frequency Chinese phrases for Udon Wubi86\n")
         out.write("# Format: phrase\\tsource_weight (auto-encoded to 86 Wubi at compile time)\n")
         for word, w in sorted_items:
             out.write(f"{word}\t{w}\n")

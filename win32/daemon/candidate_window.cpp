@@ -18,7 +18,7 @@
 namespace wubi::win {
 
 namespace {
-constexpr wchar_t kCandClassName[] = L"MoYunWubi86_CandidateWindow";
+constexpr wchar_t kCandClassName[] = L"UdonWubi86_CandidateWindow";
 constexpr UINT_PTR kToastTimerId = 1001;
 } // namespace
 

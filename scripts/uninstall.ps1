@@ -7,12 +7,12 @@ function Test-IsAdmin {
 }
 
 if (-not (Test-IsAdmin)) {
-    Write-Host "正在请求管理员权限以卸载 墨韵五笔86..."
+    Write-Host "正在请求管理员权限以卸载 乌冬五笔86..."
     Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
     exit 0
 }
 
-$ProgDir = Join-Path $env:ProgramFiles "MoYunWubi86"
+$ProgDir = Join-Path $env:ProgramFiles "UdonWubi86"
 $TargetDir = if (Test-Path (Join-Path $ProgDir "Wubi86TSF_x64.dll")) { $ProgDir } else { $PSScriptRoot }
 
 Write-Host "[1/4] 停止 Wubi86Daemon..."
@@ -33,12 +33,13 @@ if ((Test-Path $reg32) -and (Test-Path $dll32)) {
 }
 
 Write-Host "[3/4] 清理开机自启与“应用和功能”注册表项..."
+Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "UdonWubi86" -ErrorAction SilentlyContinue
 Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "MoYunWubi86" -ErrorAction SilentlyContinue
+Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\UdonWubi86" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MoYunWubi86" -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host "[4/4] 清理安装目录 $ProgDir..."
 if (Test-Path $ProgDir) {
-    # Run removal from Temp so PowerShell does not lock $ProgDir if invoked from inside it
     Set-Location $env:TEMP
     try {
         Remove-Item -Path $ProgDir -Recurse -Force -ErrorAction Stop
@@ -47,7 +48,7 @@ if (Test-Path $ProgDir) {
     }
 }
 
-$UserDictPath = Join-Path $env:APPDATA "MoYunWubi86\user_phrases.txt"
+$UserDictPath = Join-Path $env:APPDATA "UdonWubi86\user_phrases.txt"
 Write-Host ""
-Write-Host "[OK] 墨韵五笔86 已从系统卸载。" -ForegroundColor Green
+Write-Host "[OK] 乌冬五笔86 已从系统卸载。" -ForegroundColor Green
 Write-Host "     您的个人自定义词库已安全保留在: $UserDictPath"

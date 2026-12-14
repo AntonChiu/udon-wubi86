@@ -26,8 +26,8 @@
 
 namespace {
 
-constexpr wchar_t kSingleInstanceMutex[] = L"Local\\MoYunWubi86_Daemon_Mutex";
-constexpr wchar_t kShowManagerBroadcast[] = L"MoYunWubi86_ShowManagerMsg";
+constexpr wchar_t kSingleInstanceMutex[] = L"Local\\UdonWubi86_Daemon_Mutex";
+constexpr wchar_t kShowManagerBroadcast[] = L"UdonWubi86_ShowManagerMsg";
 
 struct DaemonState {
     wubi::BinaryDict dict;
@@ -304,14 +304,14 @@ int run_headless_smoke_test() {
     if (!state.dict.load(dict_path, &err)) {
         return 2;
     }
-    const auto temp_user = std::filesystem::temp_directory_path() / "moyun_daemon_smoke_user.txt";
+    const auto temp_user = std::filesystem::temp_directory_path() / "udon_daemon_smoke_user.txt";
     std::filesystem::remove(temp_user);
     if (!state.user_dict.load(temp_user, state.dict, &err)) {
         return 3;
     }
     state.engine = std::make_unique<wubi::WubiEngine>(state.dict, state.user_dict);
 
-    constexpr wchar_t kSmokePipe[] = L"\\\\.\\pipe\\MoYunWubi86_SmokeTest_IPC";
+    constexpr wchar_t kSmokePipe[] = L"\\\\.\\pipe\\UdonWubi86_SmokeTest_IPC";
     std::thread server(pipe_server_loop, &state, kSmokePipe);
     Sleep(80);
 
@@ -397,7 +397,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     HANDLE hMutex = CreateMutexW(nullptr, TRUE, kSingleInstanceMutex);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (!background_only) {
-            HWND existing = FindWindowW(L"MoYunWubi86_Host", L"MoYunWubi86_DaemonHost");
+            HWND existing = FindWindowW(L"UdonWubi86_Host", L"UdonWubi86_DaemonHost");
             if (existing) {
                 PostMessageW(existing, wubi::win::WM_APP_SHOW_MANAGER, 0, 0);
             }
@@ -412,7 +412,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     if (!state.dict.load(dict_path, &err)) {
         const std::wstring msg = L"无法加载五笔词库 (" + dict_path.wstring() + L"):\n" +
                                  wubi::win::utf8_to_wide(err);
-        MessageBoxW(nullptr, msg.c_str(), L"墨韵五笔86 启动失败", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, msg.c_str(), L"乌冬五笔86 启动失败", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }
@@ -423,7 +423,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
 
     wubi::win::CandidateWindow cand_win;
     if (!cand_win.create(hInst)) {
-        MessageBoxW(nullptr, L"无法初始化 Direct2D 候选窗", L"墨韵五笔86", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"无法初始化 Direct2D 候选窗", L"乌冬五笔86", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }
@@ -432,12 +432,12 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     wubi::win::TrayAndManager tray_mgr(
         hInst, state.dict, state.user_dict, *state.engine, state.mutex, cand_win, status_bar);
     if (!status_bar.create(hInst, tray_mgr.status_bar_callbacks())) {
-        MessageBoxW(nullptr, L"无法初始化悬浮输入法栏", L"墨韵五笔86", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"无法初始化悬浮输入法栏", L"乌冬五笔86", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }
     if (!tray_mgr.create(!background_only || show_manager_flag)) {
-        MessageBoxW(nullptr, L"无法初始化托盘与工作台", L"墨韵五笔86", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"无法初始化托盘与工作台", L"乌冬五笔86", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }
@@ -452,7 +452,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
         if (fg && msg.message == WM_KEYDOWN) {
             wchar_t cls[64]{};
             GetClassNameW(fg, cls, 64);
-            if (wcscmp(cls, L"MoYunWubi86_QuickAdd") == 0) {
+            if (wcscmp(cls, L"UdonWubi86_QuickAdd") == 0) {
                 if (msg.wParam == VK_RETURN) {
                     PostMessageW(fg, WM_COMMAND, MAKEWPARAM(5003, BN_CLICKED), 0);
                     continue;
@@ -461,7 +461,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
                     PostMessageW(fg, WM_COMMAND, MAKEWPARAM(5004, BN_CLICKED), 0);
                     continue;
                 }
-            } else if (wcscmp(cls, L"MoYunWubi86_Manager") == 0 && msg.wParam == VK_RETURN) {
+            } else if (wcscmp(cls, L"UdonWubi86_Manager") == 0 && msg.wParam == VK_RETURN) {
                 HWND focus = GetFocus();
                 const int ctrl_id = focus ? GetDlgCtrlID(focus) : 0;
                 if (ctrl_id == 4001 || ctrl_id == 4002) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack MoYun Wubi86 runtime artifacts into an LZMS-compressed resource payload."""
+"""Pack Udon Wubi86 runtime artifacts into an LZMS-compressed resource payload."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import os
 import struct
 
 COMPRESS_ALGORITHM_LZMS = 5
-MAGIC = b"MYPAK01\x00"
+MAGIC = b"UDPAK01\x00"
 
 
 def compress_lzms(raw: bytes) -> bytes:

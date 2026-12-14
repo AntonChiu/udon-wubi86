@@ -1,4 +1,4 @@
-name: Release MoYun Wubi86
+name: Release Udon Wubi86
 
 on:
   push:
@@ -51,18 +51,18 @@ jobs:
           $v = "${{ steps.ver.outputs.version }}"
           .\dist\core_tests.exe .\dist\data\wubi86.wbdic
           .\dist\Wubi86Daemon.exe --headless-smoke-test
-          & ".\dist\MoYunWubi86-Setup-v$v.exe" --verify-payload
+          & ".\dist\UdonWubi86-Setup-v$v.exe" --verify-payload
 
       - name: Package portable zip
         shell: pwsh
         run: |
           $v = "${{ steps.ver.outputs.version }}"
-          $stage = "$env:TEMP\MoYunWubi86-Portable-v$v"
+          $stage = "$env:TEMP\UdonWubi86-Portable-v$v"
           Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path "$stage\data" | Out-Null
           Copy-Item dist\Wubi86Daemon.exe, dist\Wubi86TSF_x64.dll, dist\Wubi86TSF_x86.dll, dist\install.ps1, dist\uninstall.ps1, dist\install_tsf.bat, dist\uninstall_tsf.bat $stage
           Copy-Item dist\data\wubi86.wbdic "$stage\data\wubi86.wbdic"
-          Compress-Archive -Path "$stage\*" -DestinationPath "dist\MoYunWubi86-Portable-v$v.zip" -Force
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\UdonWubi86-Portable-v$v.zip" -Force
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -70,5 +70,5 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            dist/MoYunWubi86-Setup-v${{ steps.ver.outputs.version }}.exe
-            dist/MoYunWubi86-Portable-v${{ steps.ver.outputs.version }}.zip
+            dist/UdonWubi86-Setup-v${{ steps.ver.outputs.version }}.exe
+            dist/UdonWubi86-Portable-v${{ steps.ver.outputs.version }}.zip

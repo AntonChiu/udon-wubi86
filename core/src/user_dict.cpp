@@ -162,7 +162,7 @@ bool UserDict::save(const std::filesystem::path& path, std::string* error) const
         return false;
     }
 
-    out << "# 墨韵五笔86 自定义词库 (UTF-8)\n"
+    out << "# 乌冬五笔86 自定义词库 (UTF-8)\n"
         << "# 支持三种格式：\n"
         << "#   1) 词组\\t编码    (标准格式)\n"
         << "#   2) 编码=词组     (自定义简码/重码覆盖)\n"

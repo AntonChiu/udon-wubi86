@@ -20,17 +20,17 @@
 #include <thread>
 #include <vector>
 
-#ifndef MOYUN_VERSION
-#define MOYUN_VERSION "1.0.0"
+#ifndef UDON_VERSION
+#define UDON_VERSION "1.0.0"
 #endif
 
 namespace {
 
-constexpr wchar_t kAppTitle[] = L"墨韵五笔86 安装程序";
-constexpr wchar_t kSetupClass[] = L"MoYunWubi86_SetupWindow";
-constexpr wchar_t kInstallSubdir[] = L"MoYunWubi86";
-constexpr wchar_t kSetupExeName[] = L"MoYunWubi86-Setup.exe";
-constexpr char kPackMagic[8] = {'M', 'Y', 'P', 'A', 'K', '0', '1', '\0'};
+constexpr wchar_t kAppTitle[] = L"乌冬五笔86 安装程序";
+constexpr wchar_t kSetupClass[] = L"UdonWubi86_SetupWindow";
+constexpr wchar_t kInstallSubdir[] = L"UdonWubi86";
+constexpr wchar_t kSetupExeName[] = L"UdonWubi86-Setup.exe";
+constexpr char kPackMagic[8] = {'U', 'D', 'P', 'A', 'K', '0', '1', '\0'};
 
 constexpr UINT WM_APP_PROGRESS = WM_APP + 1;
 constexpr UINT WM_APP_LOG = WM_APP + 2;
@@ -148,7 +148,7 @@ bool load_and_unpack_payload(std::vector<PackedEntry>& entries, std::string& err
     uint32_t count = 0;
     if (!read_bytes(magic, 8) || std::memcmp(magic, kPackMagic, 8) != 0 ||
         !read_bytes(&count, sizeof(count)) || count == 0 || count > 64) {
-        err = "Invalid MYPAK01 archive header";
+        err = "Invalid UDPAK01 archive header";
         return false;
     }
 
@@ -371,7 +371,7 @@ bool perform_install(HWND ui_hwnd, std::wstring& summary_out) {
     post_progress(ui_hwnd, 88, L"写入卸载信息与开机启动...");
     post_log(ui_hwnd, L"[5/6] 写入系统「应用和功能」卸载项...");
     HKEY hUninst = nullptr;
-    const wchar_t* uninst_sub = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MoYunWubi86";
+    const wchar_t* uninst_sub = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\UdonWubi86";
     if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, uninst_sub, 0, nullptr, 0, KEY_WRITE, nullptr, &hUninst, nullptr) == ERROR_SUCCESS) {
         auto set_sz = [&](const wchar_t* name, const std::wstring& val) {
             RegSetValueExW(hUninst, name, 0, REG_SZ,
@@ -383,10 +383,10 @@ bool perform_install(HWND ui_hwnd, std::wstring& summary_out) {
         };
         const std::wstring daemon_exe = (install_dir / L"Wubi86Daemon.exe").wstring();
         const std::wstring uninst_cmd = L"\"" + self_dst.wstring() + L"\" --uninstall";
-        const std::wstring ver_w = utf8_to_wide(MOYUN_VERSION);
-        set_sz(L"DisplayName", L"墨韵五笔86");
+        const std::wstring ver_w = utf8_to_wide(UDON_VERSION);
+        set_sz(L"DisplayName", L"乌冬五笔86");
         set_sz(L"DisplayVersion", ver_w);
-        set_sz(L"Publisher", L"MoYunWubi86");
+        set_sz(L"Publisher", L"UdonWubi86");
         set_sz(L"InstallLocation", install_dir.wstring());
         set_sz(L"DisplayIcon", daemon_exe);
         set_sz(L"UninstallString", uninst_cmd);
@@ -400,19 +400,37 @@ bool perform_install(HWND ui_hwnd, std::wstring& summary_out) {
     if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                         0, nullptr, 0, KEY_WRITE, nullptr, &hRun, nullptr) == ERROR_SUCCESS) {
         const std::wstring run_cmd = L"\"" + (install_dir / L"Wubi86Daemon.exe").wstring() + L"\" --background";
-        RegSetValueExW(hRun, L"MoYunWubi86", 0, REG_SZ,
+        RegSetValueExW(hRun, L"UdonWubi86", 0, REG_SZ,
                        reinterpret_cast<const BYTE*>(run_cmd.c_str()),
                        static_cast<DWORD>((run_cmd.size() + 1) * sizeof(wchar_t)));
+        RegDeleteValueW(hRun, L"MoYunWubi86");
         RegCloseKey(hRun);
     }
 
-    post_progress(ui_hwnd, 96, L"正在启动墨韵五笔86...");
+    // Clean up legacy MoYunWubi86 registration/install directory if upgrading from earlier brand
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MoYunWubi86");
+    {
+        const auto legacy_dir = install_dir.parent_path() / L"MoYunWubi86";
+        if (std::filesystem::exists(legacy_dir, ec)) {
+            for (const auto& p : std::filesystem::recursive_directory_iterator(legacy_dir, ec)) {
+                if (p.is_regular_file(ec) && !std::filesystem::remove(p.path(), ec)) {
+                    MoveFileExW(p.path().c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+                }
+            }
+            std::filesystem::remove_all(legacy_dir, ec);
+            if (std::filesystem::exists(legacy_dir, ec)) {
+                MoveFileExW(legacy_dir.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+            }
+        }
+    }
+
+    post_progress(ui_hwnd, 96, L"正在启动乌冬五笔86...");
     post_log(ui_hwnd, L"[6/6] 启动 Wubi86Daemon.exe...");
     const std::wstring daemon_exe = (install_dir / L"Wubi86Daemon.exe").wstring();
     ShellExecuteW(nullptr, L"open", daemon_exe.c_str(), L"--background", install_dir.wstring().c_str(), SW_SHOWNORMAL);
 
     post_progress(ui_hwnd, 100, L"安装完成！");
-    summary_out = L"安装成功！按 Win + Space 切换到「墨韵五笔86」即可打字。\r\n"
+    summary_out = L"安装成功！按 Win + Space 切换到「乌冬五笔86」即可打字。\r\n"
                   L"快捷键 Ctrl + Alt + A 可随时添加自定义词组。";
     return true;
 }
@@ -442,9 +460,11 @@ bool perform_uninstall(HWND ui_hwnd, std::wstring& summary_out) {
     HKEY hRun = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                       0, KEY_WRITE, &hRun) == ERROR_SUCCESS) {
+        RegDeleteValueW(hRun, L"UdonWubi86");
         RegDeleteValueW(hRun, L"MoYunWubi86");
         RegCloseKey(hRun);
     }
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\UdonWubi86");
     RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MoYunWubi86");
 
     post_progress(ui_hwnd, 90, L"清理程序目录...");
@@ -465,7 +485,7 @@ bool perform_uninstall(HWND ui_hwnd, std::wstring& summary_out) {
 
     post_progress(ui_hwnd, 100, L"卸载完成");
     const auto user_dict = get_user_phrases_path();
-    summary_out = L"已卸载墨韵五笔86。\r\n您的个人词库已安全保留：\r\n" + user_dict.wstring();
+    summary_out = L"已卸载乌冬五笔86。\r\n您的个人词库已安全保留：\r\n" + user_dict.wstring();
     return true;
 }
 
@@ -489,7 +509,7 @@ LRESULT CALLBACK setup_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (id == ID_BTN_PRIMARY || id == ID_BTN_UNINSTALL) {
             const bool is_uninstall = (id == ID_BTN_UNINSTALL);
             if (is_uninstall &&
-                MessageBoxW(hwnd, L"确定要卸载「墨韵五笔86」吗？（您的个人词库将会保留）",
+                MessageBoxW(hwnd, L"确定要卸载「乌冬五笔86」吗？（您的个人词库将会保留）",
                             kAppTitle, MB_YESNO | MB_ICONQUESTION) != IDYES) {
                 return 0;
             }
@@ -559,7 +579,7 @@ int run_verify_payload() {
         std::cerr << "Verify failed: " << err << "\n";
         return 1;
     }
-    std::cout << "MoYunWubi86-Setup v" << MOYUN_VERSION << " payload OK (" << entries.size() << " files):\n";
+    std::cout << "UdonWubi86-Setup v" << UDON_VERSION << " payload OK (" << entries.size() << " files):\n";
     bool has_wbdic = false;
     for (const auto& e : entries) {
         std::cout << "  - " << e.rel_path << " (" << e.data.size() << " bytes)\n";
@@ -616,7 +636,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     SetupWindowState st;
     st.hinst = hInst;
     std::error_code ec;
-    st.already_installed = std::filesystem::exists(get_install_dir() / L"Wubi86TSF_x64.dll", ec);
+    st.already_installed =
+        std::filesystem::exists(get_install_dir() / L"Wubi86TSF_x64.dll", ec) ||
+        std::filesystem::exists(get_install_dir().parent_path() / L"MoYunWubi86" / L"Wubi86TSF_x64.dll", ec);
 
     st.font_title = CreateFontW(-20, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
@@ -635,7 +657,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassExW(&wc);
 
-    const std::wstring title = std::wstring(kAppTitle) + L" v" + utf8_to_wide(MOYUN_VERSION);
+    const std::wstring title = std::wstring(kAppTitle) + L" v" + utf8_to_wide(UDON_VERSION);
     HWND hwnd = CreateWindowExW(
         0, kSetupClass, title.c_str(),
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
@@ -651,7 +673,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
 
     HWND lbl_head = CreateWindowExW(
         0, L"STATIC",
-        do_uninstall ? L"卸载 墨韵五笔86" : (st.already_installed ? L"升级 墨韵五笔86 (保留个人词库)" : L"安装 墨韵五笔86 输入法"),
+        do_uninstall ? L"卸载 乌冬五笔86" : (st.already_installed ? L"升级 乌冬五笔86 (保留个人词库)" : L"安装 乌冬五笔86 输入法"),
         WS_CHILD | WS_VISIBLE, 20, 16, 460, 28, hwnd, nullptr, hInst, nullptr);
     set_font(lbl_head, st.font_title);
 

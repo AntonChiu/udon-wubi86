@@ -68,14 +68,30 @@ inline std::filesystem::path resolve_user_phrases_path() {
     wchar_t appdata[MAX_PATH * 2]{};
     const DWORD len = GetEnvironmentVariableW(L"APPDATA", appdata, static_cast<DWORD>(std::size(appdata)));
     std::filesystem::path base;
+    std::filesystem::path legacy_base;
     if (len > 0 && len < std::size(appdata)) {
-        base = std::filesystem::path(appdata, appdata + len) / L"MoYunWubi86";
+        const auto root = std::filesystem::path(appdata, appdata + len);
+        base = root / L"UdonWubi86";
+        legacy_base = root / L"MoYunWubi86";
     } else {
         base = get_module_dir() / L"user_data";
     }
     std::error_code ec;
     std::filesystem::create_directories(base, ec);
-    return base / L"user_phrases.txt";
+
+    const auto target_phrases = base / L"user_phrases.txt";
+    if (!legacy_base.empty() && !std::filesystem::exists(target_phrases, ec)) {
+        const auto legacy_phrases = legacy_base / L"user_phrases.txt";
+        if (std::filesystem::exists(legacy_phrases, ec)) {
+            std::filesystem::copy_file(legacy_phrases, target_phrases, std::filesystem::copy_options::skip_existing, ec);
+        }
+        const auto legacy_ini = legacy_base / L"ui_state.ini";
+        const auto target_ini = base / L"ui_state.ini";
+        if (std::filesystem::exists(legacy_ini, ec) && !std::filesystem::exists(target_ini, ec)) {
+            std::filesystem::copy_file(legacy_ini, target_ini, std::filesystem::copy_options::skip_existing, ec);
+        }
+    }
+    return target_phrases;
 }
 
 inline std::filesystem::path resolve_ui_state_path() {

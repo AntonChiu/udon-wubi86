@@ -1,13 +1,13 @@
 cmake_minimum_required(VERSION 3.22)
-project(MoYunWubi86 LANGUAGES CXX)
+project(UdonWubi86 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(WUBI_BUILD_TSF_ONLY "Build only the TSF COM DLL (e.g. for x86 WOW64)" OFF)
-option(WUBI_BUILD_INSTALLER "Build single-EXE MoYunWubi86-Setup installer" OFF)
-set(MOYUN_VERSION "1.0.0" CACHE STRING "MoYun Wubi86 version string")
+option(WUBI_BUILD_INSTALLER "Build single-EXE UdonWubi86-Setup installer" OFF)
+set(UDON_VERSION "1.0.0" CACHE STRING "Udon Wubi86 version string")
 
 if(MSVC)
     add_compile_options(/utf-8 /W4 /EHsc)
@@ -72,12 +72,12 @@ endif()
 
 if(WIN32 AND WUBI_BUILD_INSTALLER)
     set(INSTALLER_RC "${CMAKE_CURRENT_BINARY_DIR}/installer_res.rc")
-    add_executable(MoYunWubi86Setup WIN32
+    add_executable(UdonWubi86Setup WIN32
         win32/installer/setup_main.cpp
         ${INSTALLER_RC}
     )
-    target_compile_definitions(MoYunWubi86Setup PRIVATE MOYUN_VERSION="${MOYUN_VERSION}")
-    target_link_libraries(MoYunWubi86Setup PRIVATE
+    target_compile_definitions(UdonWubi86Setup PRIVATE UDON_VERSION="${UDON_VERSION}")
+    target_link_libraries(UdonWubi86Setup PRIVATE
         cabinet
         comctl32
         shell32

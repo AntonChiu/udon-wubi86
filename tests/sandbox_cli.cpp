@@ -65,7 +65,7 @@ std::filesystem::path find_dict_path(const char* argv0) {
 }
 
 void print_usage() {
-    std::cout << "MoYun Wubi86 Sandbox CLI\n"
+    std::cout << "Udon Wubi86 Sandbox CLI\n"
               << "  --encode <phrase>   Compute 86 Wubi code for phrase\n"
               << "  --lookup <code>     Lookup candidates for code\n"
               << "  (no args)           Interactive REPL (:add <phrase>, :quit)\n";
@@ -120,11 +120,11 @@ int main(int argc, char** argv) {
     }
 
     wubi::UserDict user_dict;
-    const auto temp_user = std::filesystem::temp_directory_path() / "moyun_sandbox_user.txt";
+    const auto temp_user = std::filesystem::temp_directory_path() / "udon_sandbox_user.txt";
     user_dict.load(temp_user, dict);
     wubi::WubiEngine engine(dict, user_dict);
 
-    std::cout << "墨韵五笔86 CLI 沙盒 (输入编码敲回车测试，:add 词组 添加自定义词组，:quit 退出)\n";
+    std::cout << "乌冬五笔86 CLI 沙盒 (输入编码敲回车测试，:add 词组 添加自定义词组，:quit 退出)\n";
     std::string line;
     while (std::cout << "> " && std::getline(std::cin, line)) {
         line = wubi::trim_ascii_ws(line);

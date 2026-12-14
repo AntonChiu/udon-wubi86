@@ -21,7 +21,7 @@ HMODULE g_hInst = nullptr;
 
 namespace {
 
-constexpr wchar_t kProfileDesc[] = L"墨韵五笔86";
+constexpr wchar_t kProfileDesc[] = L"乌冬五笔86";
 
 class ClassFactory final : public IClassFactory {
 public:
@@ -78,7 +78,7 @@ bool register_com_server() {
     const DWORD path_len = GetModuleFileNameW(g_hInst, dll_path, static_cast<DWORD>(std::size(dll_path)));
     if (path_len == 0) return false;
 
-    const std::wstring clsid_str = guid_to_wstring(CLSID_MoYunWubi86TextService);
+    const std::wstring clsid_str = guid_to_wstring(CLSID_UdonWubi86TextService);
     const std::wstring key_path = L"CLSID\\" + clsid_str;
     const std::wstring inproc_path = key_path + L"\\InprocServer32";
 
@@ -100,7 +100,7 @@ bool register_com_server() {
 }
 
 void unregister_com_server() {
-    const std::wstring clsid_str = guid_to_wstring(CLSID_MoYunWubi86TextService);
+    const std::wstring clsid_str = guid_to_wstring(CLSID_UdonWubi86TextService);
     const std::wstring key_path = L"CLSID\\" + clsid_str;
     RegDeleteTreeW(HKEY_CLASSES_ROOT, key_path.c_str());
 }
@@ -125,9 +125,9 @@ HRESULT register_tsf_profile() {
     const LANGID langid = MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED);
 
     hr = pProfMgr->RegisterProfile(
-        CLSID_MoYunWubi86TextService,
+        CLSID_UdonWubi86TextService,
         langid,
-        GUID_MoYunWubi86Profile,
+        GUID_UdonWubi86Profile,
         kProfileDesc,
         static_cast<ULONG>(wcslen(kProfileDesc)),
         dll_path,
@@ -146,7 +146,7 @@ HRESULT register_tsf_profile() {
         IID_ITfCategoryMgr, reinterpret_cast<void**>(&pCatMgr));
     if (SUCCEEDED(hr)) {
         for (const GUID& cat : kCategories) {
-            pCatMgr->RegisterCategory(CLSID_MoYunWubi86TextService, cat, CLSID_MoYunWubi86TextService);
+            pCatMgr->RegisterCategory(CLSID_UdonWubi86TextService, cat, CLSID_UdonWubi86TextService);
         }
         pCatMgr->Release();
     }
@@ -159,7 +159,7 @@ void unregister_tsf_profile() {
             CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER,
             IID_ITfCategoryMgr, reinterpret_cast<void**>(&pCatMgr)))) {
         for (const GUID& cat : kCategories) {
-            pCatMgr->UnregisterCategory(CLSID_MoYunWubi86TextService, cat, CLSID_MoYunWubi86TextService);
+            pCatMgr->UnregisterCategory(CLSID_UdonWubi86TextService, cat, CLSID_UdonWubi86TextService);
         }
         pCatMgr->Release();
     }
@@ -169,7 +169,7 @@ void unregister_tsf_profile() {
             CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
             IID_ITfInputProcessorProfileMgr, reinterpret_cast<void**>(&pProfMgr)))) {
         const LANGID langid = MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED);
-        pProfMgr->UnregisterProfile(CLSID_MoYunWubi86TextService, langid, GUID_MoYunWubi86Profile, 0);
+        pProfMgr->UnregisterProfile(CLSID_UdonWubi86TextService, langid, GUID_UdonWubi86Profile, 0);
         pProfMgr->Release();
     }
 }
@@ -187,7 +187,7 @@ HRESULT install_layout_or_tip(bool uninstall) {
         return HRESULT_FROM_WIN32(err);
     }
     const std::wstring tip =
-        L"0804:" + guid_to_wstring(CLSID_MoYunWubi86TextService) + guid_to_wstring(GUID_MoYunWubi86Profile);
+        L"0804:" + guid_to_wstring(CLSID_UdonWubi86TextService) + guid_to_wstring(GUID_UdonWubi86Profile);
     constexpr DWORD kIlotUninstall = 0x00000001;
     const BOOL ok = pfn(tip.c_str(), uninstall ? kIlotUninstall : 0);
     FreeLibrary(hInput);
@@ -207,7 +207,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID) {
 }
 
 STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv) {
-    if (!IsEqualCLSID(rclsid, wubi::tsf::CLSID_MoYunWubi86TextService)) {
+    if (!IsEqualCLSID(rclsid, wubi::tsf::CLSID_UdonWubi86TextService)) {
         return CLASS_E_CLASSNOTAVAILABLE;
     }
     return wubi::tsf::g_factory.QueryInterface(riid, ppv);

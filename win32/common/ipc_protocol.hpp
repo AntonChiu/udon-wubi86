@@ -7,7 +7,7 @@
 
 namespace wubi::ipc {
 
-constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\MoYunWubi86_IPC";
+constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\UdonWubi86_IPC";
 constexpr uint32_t kProtoVersion = 1;
 
 enum class MsgType : uint16_t {

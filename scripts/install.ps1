@@ -7,13 +7,13 @@ function Test-IsAdmin {
 }
 
 if (-not (Test-IsAdmin)) {
-    Write-Host "正在请求管理员权限以安装 墨韵五笔86..."
+    Write-Host "正在请求管理员权限以安装 乌冬五笔86..."
     Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
     exit 0
 }
 
 $SourceDir = $PSScriptRoot
-$InstallDir = Join-Path $env:ProgramFiles "MoYunWubi86"
+$InstallDir = Join-Path $env:ProgramFiles "UdonWubi86"
 $DataDir = Join-Path $InstallDir "data"
 
 $Required = @(
@@ -79,11 +79,11 @@ if (Test-Path $reg32) {
 }
 
 Write-Host "[5/6] 写入系统“应用和功能”卸载信息与自启动项..."
-$UninstKey = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MoYunWubi86"
+$UninstKey = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\UdonWubi86"
 New-Item -Path $UninstKey -Force | Out-Null
-Set-ItemProperty -Path $UninstKey -Name "DisplayName" -Value "墨韵五笔86"
+Set-ItemProperty -Path $UninstKey -Name "DisplayName" -Value "乌冬五笔86"
 Set-ItemProperty -Path $UninstKey -Name "DisplayVersion" -Value "1.0.0"
-Set-ItemProperty -Path $UninstKey -Name "Publisher" -Value "MoYunWubi86"
+Set-ItemProperty -Path $UninstKey -Name "Publisher" -Value "UdonWubi86"
 Set-ItemProperty -Path $UninstKey -Name "InstallLocation" -Value $InstallDir
 Set-ItemProperty -Path $UninstKey -Name "DisplayIcon" -Value (Join-Path $InstallDir "Wubi86Daemon.exe")
 Set-ItemProperty -Path $UninstKey -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$InstallDir\uninstall.ps1`""
@@ -92,18 +92,26 @@ Set-ItemProperty -Path $UninstKey -Name "NoRepair" -Type DWord -Value 1
 
 $RunKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 if (-not (Test-Path $RunKey)) { New-Item -Path $RunKey -Force | Out-Null }
-Set-ItemProperty -Path $RunKey -Name "MoYunWubi86" -Value "`"$InstallDir\Wubi86Daemon.exe`" --background"
+Set-ItemProperty -Path $RunKey -Name "UdonWubi86" -Value "`"$InstallDir\Wubi86Daemon.exe`" --background"
 
-Write-Host "[6/6] 启动 墨韵五笔86 守护进程..."
-Start-Process -FilePath (Join-Path $InstallDir "Wubi86Daemon.exe") -WorkingDirectory $InstallDir
+# Clean up legacy MoYunWubi86 entries if upgrading
+Remove-ItemProperty -Path $RunKey -Name "MoYunWubi86" -ErrorAction SilentlyContinue
+Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MoYunWubi86" -Recurse -Force -ErrorAction SilentlyContinue
+$LegacyDir = Join-Path $env:ProgramFiles "MoYunWubi86"
+if (Test-Path $LegacyDir) {
+    Remove-Item -Path $LegacyDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 
-$UserDictPath = Join-Path $env:APPDATA "MoYunWubi86\user_phrases.txt"
+Write-Host "[6/6] 启动 乌冬五笔86 守护进程..."
+Start-Process -FilePath (Join-Path $InstallDir "Wubi86Daemon.exe") -ArgumentList "--background" -WorkingDirectory $InstallDir
+
+$UserDictPath = Join-Path $env:APPDATA "UdonWubi86\user_phrases.txt"
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Green
-Write-Host " [OK] 墨韵五笔86 已完成系统级安装与注册！" -ForegroundColor Green
+Write-Host " [OK] 乌冬五笔86 已完成系统级安装与注册！" -ForegroundColor Green
 Write-Host " - 安装目录 : $InstallDir"
-Write-Host " - 切换输入 : 按 Win + Space 选择「墨韵五笔86」"
+Write-Host " - 切换输入 : 按 Win + Space 选择「乌冬五笔86」"
 Write-Host " - 极速加词 : 任意软件下按 Ctrl + Alt + A"
 Write-Host " - 个人词库 : $UserDictPath"
-Write-Host " - 卸载方式 : Windows 设置 -> 应用 -> 墨韵五笔86"
+Write-Host " - 卸载方式 : Windows 设置 -> 应用 -> 乌冬五笔86"
 Write-Host "============================================================" -ForegroundColor Green

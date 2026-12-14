@@ -1,6 +1,6 @@
 # Third-Party Licenses & Dictionary Attributions
 
-MoYun Wubi86 incorporates open-source Wubi tables and modern Chinese vocabulary lists from the following projects:
+Udon Wubi86 incorporates open-source Wubi tables and modern Chinese vocabulary lists from the following projects:
 
 1. **rime/rime-wubi (`data/wubi86.dict.yaml`)**
    - Source: https://github.com/rime/rime-wubi

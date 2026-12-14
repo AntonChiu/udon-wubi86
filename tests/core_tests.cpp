@@ -95,7 +95,7 @@ int main(int argc, char** argv) {
     }
 
     // 2. Custom phrase workflow + WubiEngine state machine
-    const auto temp_user_file = std::filesystem::temp_directory_path() / "moyun_wubi86_test_phrases.txt";
+    const auto temp_user_file = std::filesystem::temp_directory_path() / "udon_wubi86_test_phrases.txt";
     std::filesystem::remove(temp_user_file);
 
     {

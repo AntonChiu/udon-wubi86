@@ -47,7 +47,7 @@ $DistDir = Join-Path $Root "dist"
 New-Item -ItemType Directory -Force -Path $Build64, $Build32, "$DistDir\data" | Out-Null
 
 Write-Host "[2/6] Building x64 core, daemon & TSF..."
-$cmd64 = "`"$Vcvars64`" && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_INSTALLER=OFF -DMOYUN_VERSION=`"$Version`" -S `"$Root`" -B `"$Build64`" && `"$CmakeExe`" --build `"$Build64`""
+$cmd64 = "`"$Vcvars64`" && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_INSTALLER=OFF -DUDON_VERSION=`"$Version`" -S `"$Root`" -B `"$Build64`" && `"$CmakeExe`" --build `"$Build64`""
 cmd.exe /c $cmd64
 if ($LASTEXITCODE -ne 0) { throw "x64 build failed" }
 
@@ -72,15 +72,16 @@ Write-Host "[5/6] Packing LZMS payload for single-EXE installer..."
 python "$Root\tools\pack_payload.py" --dist-dir "$DistDir" --out-bin "$Build64\payload.bin" --out-rc "$Build64\installer_res.rc"
 if ($LASTEXITCODE -ne 0) { throw "pack_payload.py failed" }
 
-Write-Host "[6/6] Building MoYunWubi86-Setup-v$Version.exe..."
-$cmdInst = "`"$Vcvars64`" && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_INSTALLER=ON -DMOYUN_VERSION=`"$Version`" -S `"$Root`" -B `"$Build64`" && `"$CmakeExe`" --build `"$Build64`" --target MoYunWubi86Setup"
+Write-Host "[6/6] Building UdonWubi86-Setup-v$Version.exe..."
+$cmdInst = "`"$Vcvars64`" && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_INSTALLER=ON -DUDON_VERSION=`"$Version`" -S `"$Root`" -B `"$Build64`" && `"$CmakeExe`" --build `"$Build64`" --target UdonWubi86Setup"
 cmd.exe /c $cmdInst
 if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
 
-$SetupVersioned = Join-Path $DistDir "MoYunWubi86-Setup-v$Version.exe"
-$SetupAlias = Join-Path $DistDir "MoYunWubi86-Setup.exe"
-Copy-Item "$Build64\MoYunWubi86Setup.exe" $SetupVersioned -Force
-Copy-Item "$Build64\MoYunWubi86Setup.exe" $SetupAlias -Force
+Remove-Item (Join-Path $DistDir "MoYunWubi86-Setup*.exe") -Force -ErrorAction SilentlyContinue
+$SetupVersioned = Join-Path $DistDir "UdonWubi86-Setup-v$Version.exe"
+$SetupAlias = Join-Path $DistDir "UdonWubi86-Setup.exe"
+Copy-Item "$Build64\UdonWubi86Setup.exe" $SetupVersioned -Force
+Copy-Item "$Build64\UdonWubi86Setup.exe" $SetupAlias -Force
 
 Write-Host "Build completed successfully -> $DistDir"
 Write-Host "  Installer : $SetupVersioned"
