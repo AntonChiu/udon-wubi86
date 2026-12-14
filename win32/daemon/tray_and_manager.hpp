@@ -118,7 +118,7 @@ private:
     HWND qa_lbl_preview_ = nullptr;
 
     bool show_status_bar_ = true;
-    bool show_tray_icon_ = true;
+    bool show_tray_icon_ = false;
     bool tip_active_ = false;
     bool tray_added_ = false;
 };

@@ -182,7 +182,7 @@ bool TrayAndManager::create(bool show_manager_on_start) {
 void TrayAndManager::load_ui_prefs() {
     const auto ini = resolve_ui_state_path();
     show_status_bar_ = GetPrivateProfileIntW(L"UI", L"ShowStatusBar", 1, ini.c_str()) != 0;
-    show_tray_icon_ = GetPrivateProfileIntW(L"UI", L"ShowTrayIcon", 1, ini.c_str()) != 0;
+    show_tray_icon_ = GetPrivateProfileIntW(L"UI", L"ShowTrayIcon", 0, ini.c_str()) != 0;
     if (!show_status_bar_ && !show_tray_icon_) {
         show_tray_icon_ = true;
     }
@@ -225,6 +225,9 @@ void TrayAndManager::set_status_bar_enabled(bool enabled) {
     show_status_bar_ = enabled;
     if (!show_status_bar_) {
         status_bar_.hide();
+        if (!show_tray_icon_) {
+            set_tray_visible(true);
+        }
     } else if (tip_active_) {
         bool cm = true;
         {
