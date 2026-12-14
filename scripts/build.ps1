@@ -4,15 +4,30 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$env:PYTHONUTF8 = "1"
 
 $Root = Split-Path -Parent $PSScriptRoot
 $VsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-$VsDir = if (Test-Path $VsWhere) { (& $VsWhere -latest -products * -property installationPath | Select-Object -First 1) } else { "" }
+$VsDir = ""
+if (Test-Path $VsWhere) {
+    $VsDir = & $VsWhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+    if (-not $VsDir) {
+        $VsDir = & $VsWhere -latest -products * -property installationPath | Select-Object -First 1
+    }
+}
 if (-not $VsDir) { $VsDir = "C:\Program Files\Microsoft Visual Studio\2022\Community" }
 $Vcvars64 = Join-Path $VsDir "VC\Auxiliary\Build\vcvars64.bat"
 $Vcvars32 = Join-Path $VsDir "VC\Auxiliary\Build\vcvars32.bat"
 $CmakeExe = Join-Path $VsDir "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+if (-not (Test-Path $CmakeExe)) {
+    $cm = Get-Command cmake -ErrorAction SilentlyContinue
+    if ($cm) { $CmakeExe = $cm.Source }
+}
 $NinjaExe = Join-Path $VsDir "Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
+if (-not (Test-Path $NinjaExe)) {
+    $nj = Get-Command ninja -ErrorAction SilentlyContinue
+    if ($nj) { $NinjaExe = $nj.Source }
+}
 
 $YamlDict = Join-Path $Root "data\wubi86.dict.yaml"
 $ExtraDir = Join-Path $Root "data\extra"

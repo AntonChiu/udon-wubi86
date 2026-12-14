@@ -298,6 +298,11 @@ def compile_wbdic(yaml_path: str, out_path: str, extra_dir: str | None = None) -
 if __name__ == "__main__":
     import argparse
 
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser()
     parser.add_argument("yaml_path")
     parser.add_argument("out_path")
