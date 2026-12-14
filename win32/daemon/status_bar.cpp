@@ -405,7 +405,7 @@ void StatusBarWindow::render() {
     if (acrylic_ok_) {
         render_target_->Clear(D2D1::ColorF(0, 0.0f));
     } else {
-        render_target_->Clear(light_theme_ ? D2D1::ColorF(0xF7F9FCu, 1.0f) : D2D1::ColorF(0x20242Cu, 1.0f));
+        render_target_->Clear(light_theme_ ? D2D1::ColorF(0xFBF9FDu, 1.0f) : D2D1::ColorF(0x25222Bu, 1.0f));
     }
 
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> tint_brush;
@@ -419,25 +419,25 @@ void StatusBarWindow::render() {
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> muted_brush;
 
     if (light_theme_) {
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.28f), tint_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.11f), border_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x0067C0u, 1.0f), accent_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xD97706u, 1.0f), amber_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.05f), pill_bg_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.09f), hover_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x171A21u, 1.0f), text_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.985f, 0.980f, 0.992f, 0.86f), tint_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.435f, 0.306f, 0.592f, 0.12f), border_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x6F4E97u, 1.0f), accent_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xC87A19u, 1.0f), amber_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x6F4E97u, 0.07f), pill_bg_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x6F4E97u, 0.13f), hover_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x1C1824u, 1.0f), text_brush.GetAddressOf());
         render_target_->CreateSolidColorBrush(D2D1::ColorF(0xFFFFFFu, 1.0f), white_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x475060u, 1.0f), muted_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x5B5368u, 1.0f), muted_brush.GetAddressOf());
     } else {
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.11f, 0.12f, 0.15f, 0.34f), tint_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.12f), border_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x2E6BE6u, 1.0f), accent_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xF5B942u, 1.0f), amber_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.145f, 0.133f, 0.165f, 0.82f), tint_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.10f), border_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xA882D8u, 1.0f), accent_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xF0B954u, 1.0f), amber_brush.GetAddressOf());
         render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.07f), pill_bg_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.13f), hover_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xF3F6FCu, 1.0f), text_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xA882D8u, 0.18f), hover_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xF3EFF8u, 1.0f), text_brush.GetAddressOf());
         render_target_->CreateSolidColorBrush(D2D1::ColorF(0xFFFFFFu, 1.0f), white_brush.GetAddressOf());
-        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xCBD4E4u, 1.0f), muted_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xCFC7DCu, 1.0f), muted_brush.GetAddressOf());
     }
 
     if (acrylic_ok_) {

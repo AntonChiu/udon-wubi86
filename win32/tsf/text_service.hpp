@@ -10,6 +10,7 @@
 #include <msctf.h>
 
 #include "ipc_client.hpp"
+#include "../common/shared_mode.hpp"
 
 #include <atomic>
 #include <string>
@@ -59,6 +60,7 @@ public:
 
     // Composition helpers used by EditSession
     void apply_edit(TfEditCookie ec, ITfContext* pic, const ipc::Response& resp);
+    void end_composition_only(TfEditCookie ec, ITfContext* pic);
 
 private:
     bool init_thread_mgr_sink();
@@ -66,6 +68,8 @@ private:
     bool init_key_event_sink();
     void uninit_key_event_sink();
 
+    void sync_live_mode(bool allow_ipc_fallback);
+    void request_end_composition_async(ITfContext* pic);
     char translate_vk_ascii(WPARAM vk, LPARAM lParam) const;
     bool predict_eat_key(WPARAM vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock) const;
 
@@ -76,10 +80,10 @@ private:
 
     ITfComposition* composition_ = nullptr;
     IpcClient ipc_;
+    ipc::SharedModeReader shared_mode_;
 
     bool chinese_mode_ = true;
     bool has_composition_ = false;
-    bool shift_alone_ = false;
 };
 
 } // namespace wubi::tsf

@@ -14,6 +14,7 @@
 #include "wubi/engine.hpp"
 
 #include <string>
+#include <vector>
 
 namespace wubi::win {
 
@@ -25,7 +26,7 @@ public:
     bool create(HINSTANCE hInst);
     void destroy();
 
-    void update_and_show(const KeyAction& action, int caret_x, int caret_y, int caret_h);
+    void update_and_show(const KeyAction& action, int caret_x, int caret_y, int caret_h, bool force_preedit_row = false);
     void show_status_toast(const std::string& toast, int caret_x, int caret_y, int caret_h);
     void hide();
 
@@ -44,17 +45,36 @@ private:
     HINSTANCE hinst_ = nullptr;
     HWND hwnd_ = nullptr;
 
+    struct ItemLayout {
+        std::wstring idx_str;
+        std::wstring word_str;
+        std::wstring hint_str;
+        bool is_user = false;
+        float x = 0.0f;
+        float w = 0.0f;
+        float idx_w = 0.0f;
+        float word_w = 0.0f;
+        float hint_w = 0.0f;
+    };
+
     Microsoft::WRL::ComPtr<ID2D1Factory> d2d_factory_;
     Microsoft::WRL::ComPtr<IDWriteFactory> dwrite_factory_;
     Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> render_target_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> fmt_preedit_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> fmt_cand_;
+    Microsoft::WRL::ComPtr<IDWriteTextFormat> fmt_index_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> fmt_hint_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> fmt_toast_;
 
     KeyAction state_{};
     bool toast_mode_ = false;
     std::wstring toast_text_;
+    bool force_preedit_row_ = false;
+    bool show_preedit_row_ = false;
+    std::vector<ItemLayout> items_layout_;
+    float page_x_ = 0.0f;
+    float page_w_ = 0.0f;
+    std::wstring page_str_;
 
     int win_w_ = 280;
     int win_h_ = 76;

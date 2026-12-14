@@ -54,6 +54,51 @@ private:
     ipc::Response resp_;
 };
 
+class EndCompositionEditSession final : public ITfEditSession {
+public:
+    EndCompositionEditSession(TextService* svc, ITfContext* ctx)
+        : svc_(svc), ctx_(ctx) {
+        svc_->AddRef();
+        ctx_->AddRef();
+    }
+
+    ~EndCompositionEditSession() {
+        ctx_->Release();
+        svc_->Release();
+    }
+
+    STDMETHODIMP QueryInterface(REFIID riid, void** ppvObj) override {
+        if (!ppvObj) return E_INVALIDARG;
+        if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_ITfEditSession)) {
+            *ppvObj = static_cast<ITfEditSession*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppvObj = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    STDMETHODIMP_(ULONG) AddRef() override {
+        return static_cast<ULONG>(++ref_count_);
+    }
+
+    STDMETHODIMP_(ULONG) Release() override {
+        const long c = --ref_count_;
+        if (c == 0) delete this;
+        return static_cast<ULONG>(c);
+    }
+
+    STDMETHODIMP DoEditSession(TfEditCookie ec) override {
+        svc_->end_composition_only(ec, ctx_);
+        return S_OK;
+    }
+
+private:
+    std::atomic<long> ref_count_{1};
+    TextService* svc_;
+    ITfContext* ctx_;
+};
+
 bool is_shift_vk(WPARAM vk) noexcept {
     return vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT;
 }
@@ -163,6 +208,7 @@ STDMETHODIMP TextService::Deactivate() {
     ipc::Response resp;
     ipc_.send_request(ipc::Request{ipc::MsgType::TipDeactivated}, resp);
 
+    shared_mode_.close();
     if (composition_) {
         composition_->Release();
         composition_ = nullptr;
@@ -324,28 +370,58 @@ bool TextService::predict_eat_key(WPARAM vk, char ascii, bool shift, bool ctrl, 
     return false;
 }
 
+void TextService::sync_live_mode(bool allow_ipc_fallback) {
+    uint32_t seq = 0;
+    bool cm = chinese_mode_;
+    if (shared_mode_.read(cm, seq)) {
+        chinese_mode_ = cm;
+        return;
+    }
+    if (allow_ipc_fallback) {
+        ipc::Request req;
+        req.type = ipc::MsgType::Ping;
+        req.modifiers = ((GetKeyState(VK_CAPITAL) & 0x0001) != 0) ? 8u : 0u;
+        ipc::Response resp;
+        if (ipc_.send_request(req, resp)) {
+            chinese_mode_ = resp.chinese_mode;
+        }
+    }
+}
+
+void TextService::end_composition_only(TfEditCookie ec, ITfContext* pic) {
+    if (!composition_) {
+        return;
+    }
+    ITfRange* pRange = nullptr;
+    if (SUCCEEDED(composition_->GetRange(&pRange)) && pRange) {
+        pRange->Collapse(ec, TF_ANCHOR_END);
+        if (pic) {
+            TF_SELECTION sel{};
+            sel.range = pRange;
+            sel.style.ase = TF_AE_NONE;
+            pic->SetSelection(ec, 1, &sel);
+        }
+        pRange->Release();
+    }
+    composition_->EndComposition(ec);
+    composition_->Release();
+    composition_ = nullptr;
+}
+
+void TextService::request_end_composition_async(ITfContext* pic) {
+    if (!pic || !composition_) {
+        return;
+    }
+    auto* session = new EndCompositionEditSession(this, pic);
+    HRESULT hrSession = S_OK;
+    pic->RequestEditSession(client_id_, session, TF_ES_ASYNC | TF_ES_READWRITE, &hrSession);
+    session->Release();
+}
+
 STDMETHODIMP TextService::OnTestKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
 
-    if (is_shift_vk(wParam)) {
-        shift_alone_ = true;
-        *pfEaten = FALSE;
-        return S_OK;
-    }
-    shift_alone_ = false;
-
-    if (wParam == VK_CAPITAL) {
-        if (has_composition_) {
-            has_composition_ = false;
-            ipc::Response resp;
-            ipc_.send_request(ipc::Request{ipc::MsgType::FocusLost}, resp);
-            if (pic && composition_) {
-                auto* session = new EditSession(this, pic, std::move(resp));
-                HRESULT hrSession = S_OK;
-                pic->RequestEditSession(client_id_, session, TF_ES_SYNC | TF_ES_READWRITE, &hrSession);
-                session->Release();
-            }
-        }
+    if (is_shift_vk(wParam) || wParam == VK_CAPITAL) {
         *pfEaten = FALSE;
         return S_OK;
     }
@@ -355,28 +431,36 @@ STDMETHODIMP TextService::OnTestKeyDown(ITfContext* pic, WPARAM wParam, LPARAM l
     const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
     const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
     const char ascii = translate_vk_ascii(wParam, lParam);
+
+    const bool could_trigger =
+        !ctrl && !alt && !caps_lock &&
+        (has_composition_ ||
+         (ascii >= 'a' && ascii <= 'z') ||
+         (ascii >= 'A' && ascii <= 'Z') ||
+         is_punct_ascii(ascii));
+    sync_live_mode(could_trigger && !has_composition_);
+
+    if ((has_composition_ || composition_) && (!chinese_mode_ || caps_lock)) {
+        has_composition_ = false;
+        request_end_composition_async(pic);
+    }
+
     *pfEaten = predict_eat_key(wParam, ascii, shift, ctrl, alt, caps_lock) ? TRUE : FALSE;
     return S_OK;
 }
 
-STDMETHODIMP TextService::OnTestKeyUp(ITfContext*, WPARAM wParam, LPARAM, BOOL* pfEaten) {
+STDMETHODIMP TextService::OnTestKeyUp(ITfContext*, WPARAM, LPARAM, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
-    // Return TRUE for standalone Shift or CapsLock so TSF invokes OnKeyUp for mode/indicator sync
-    if ((is_shift_vk(wParam) && shift_alone_) || wParam == VK_CAPITAL) {
-        *pfEaten = TRUE;
-    } else {
-        *pfEaten = FALSE;
-    }
+    *pfEaten = FALSE;
     return S_OK;
 }
 
 STDMETHODIMP TextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
-    if (is_shift_vk(wParam)) {
+    if (is_shift_vk(wParam) || wParam == VK_CAPITAL) {
         *pfEaten = FALSE;
         return S_OK;
     }
-    shift_alone_ = false;
 
     const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -384,6 +468,7 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lPara
     const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
     const char ascii = translate_vk_ascii(wParam, lParam);
 
+    sync_live_mode(false);
     if (!predict_eat_key(wParam, ascii, shift, ctrl, alt, caps_lock)) {
         *pfEaten = FALSE;
         return S_OK;
@@ -396,12 +481,16 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lPara
     req.modifiers = (shift ? 1u : 0u) | (ctrl ? 2u : 0u) | (alt ? 4u : 0u) | (caps_lock ? 8u : 0u);
 
     ipc::Response resp;
-    if (!ipc_.send_request(req, resp) || !resp.consumed) {
+    if (!ipc_.send_request(req, resp)) {
         *pfEaten = FALSE;
         return S_OK;
     }
 
     chinese_mode_ = resp.chinese_mode;
+    if (!resp.consumed) {
+        *pfEaten = FALSE;
+        return S_OK;
+    }
     has_composition_ = !resp.preedit.empty();
     *pfEaten = TRUE;
 
@@ -414,35 +503,9 @@ STDMETHODIMP TextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lPara
     return S_OK;
 }
 
-STDMETHODIMP TextService::OnKeyUp(ITfContext* pic, WPARAM wParam, LPARAM, BOOL* pfEaten) {
+STDMETHODIMP TextService::OnKeyUp(ITfContext*, WPARAM, LPARAM, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
     *pfEaten = FALSE;
-
-    const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
-
-    if (is_shift_vk(wParam) && shift_alone_) {
-        shift_alone_ = false;
-        ipc::Request req;
-        req.type = ipc::MsgType::ToggleMode;
-        req.modifiers = caps_lock ? 8u : 0u;
-        ipc::Response resp;
-        if (ipc_.send_request(req, resp)) {
-            chinese_mode_ = resp.chinese_mode;
-            has_composition_ = !resp.preedit.empty();
-            if (pic && (!resp.commit_text.empty() || composition_)) {
-                auto* session = new EditSession(this, pic, std::move(resp));
-                HRESULT hrSession = S_OK;
-                pic->RequestEditSession(client_id_, session, TF_ES_SYNC | TF_ES_READWRITE, &hrSession);
-                session->Release();
-            }
-        }
-    } else if (wParam == VK_CAPITAL) {
-        ipc::Request req;
-        req.type = ipc::MsgType::Ping;
-        req.modifiers = caps_lock ? 8u : 0u;
-        ipc::Response resp;
-        ipc_.send_request(req, resp);
-    }
     return S_OK;
 }
 

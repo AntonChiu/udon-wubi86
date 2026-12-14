@@ -9,6 +9,7 @@
 
 #include "../common/ipc_protocol.hpp"
 #include "../common/paths.hpp"
+#include "../common/shared_mode.hpp"
 #include "candidate_window.hpp"
 #include "status_bar.hpp"
 #include "tray_and_manager.hpp"
@@ -75,11 +76,20 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
     case MsgType::Ping: {
         const bool caps_lock = (req.modifiers & 8u) != 0;
         bool cm = true;
+        bool hid_cand = false;
         {
             std::lock_guard<std::mutex> lk(state.mutex);
+            if (caps_lock && state.engine->has_composition()) {
+                state.engine->reset_composition(false);
+                state.last_action = {};
+                hid_cand = true;
+            }
             cm = state.engine->is_chinese_mode();
         }
         if (state.host_hwnd) {
+            if (hid_cand) {
+                PostMessageW(state.host_hwnd, wubi::win::WM_APP_HIDE_CAND, 0, 0);
+            }
             PostMessageW(state.host_hwnd, wubi::win::WM_APP_SYNC_MODE, cm ? 1 : 0, caps_lock ? 1 : 0);
         }
         wubi::ipc::Response r;
@@ -251,12 +261,18 @@ void serve_pipe_client(HANDLE hPipe, DaemonState* state) {
 
 void pipe_server_loop(DaemonState* state, const wchar_t* pipe_name) {
     PSECURITY_DESCRIPTOR pSD = nullptr;
-    // Allow Everyone (WD) and AppContainer (AC, Win11 UWP Notepad/Terminal/Edge)
-    ConvertStringSecurityDescriptorToSecurityDescriptorW(
-        L"D:(A;;GRGW;;;WD)(A;;GRGW;;;AC)",
-        SDDL_REVISION_1,
-        &pSD,
-        nullptr);
+    // Allow Everyone (WD), AppContainer (AC, Win11 UWP Notepad/Terminal/Edge), and Low integrity (LW)
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:(A;;GRGW;;;WD)(A;;GRGW;;;AC)S:(ML;;NW;;;LW)",
+            SDDL_REVISION_1,
+            &pSD,
+            nullptr)) {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:(A;;GRGW;;;WD)(A;;GRGW;;;AC)",
+            SDDL_REVISION_1,
+            &pSD,
+            nullptr);
+    }
 
     SECURITY_ATTRIBUTES sa{};
     sa.nLength = sizeof(sa);
@@ -389,6 +405,21 @@ int run_headless_smoke_test() {
         check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed);
     }
     check_resp(resp.commit_text == "淘天集团" && resp.preedit.empty());
+
+    // Verify SharedModeWriter / SharedModeReader synchronization
+    {
+        constexpr wchar_t kSmokeSharedMode[] = L"Local\\UdonWubi86_SmokeTest_ModeState";
+        wubi::ipc::SharedModeWriter writer;
+        wubi::ipc::SharedModeReader reader;
+        bool cm = false;
+        uint32_t seq = 0;
+        check_resp(writer.init(true, false, kSmokeSharedMode));
+        check_resp(reader.read(cm, seq, kSmokeSharedMode) && cm && seq == 1);
+        writer.update(false, true);
+        check_resp(reader.read(cm, seq, kSmokeSharedMode) && !cm && seq == 2);
+        reader.close();
+        writer.close();
+    }
 
     state.running.store(false);
     // Wake ConnectNamedPipe once so server thread exits cleanly

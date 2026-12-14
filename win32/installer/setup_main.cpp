@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -263,6 +264,104 @@ void cleanup_old_files(const std::filesystem::path& dir) {
     }
 }
 
+void clear_pending_deletes_for_dir(const std::filesystem::path& dir) {
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+                      L"SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+                      0,
+                      KEY_READ | KEY_WRITE,
+                      &hKey) != ERROR_SUCCESS) {
+        return;
+    }
+
+    DWORD type = 0;
+    DWORD cb = 0;
+    if (RegQueryValueExW(hKey, L"PendingFileRenameOperations", nullptr, &type, nullptr, &cb) != ERROR_SUCCESS ||
+        type != REG_MULTI_SZ || cb < sizeof(wchar_t) * 2) {
+        RegCloseKey(hKey);
+        return;
+    }
+
+    std::vector<wchar_t> buf(cb / sizeof(wchar_t) + 2, L'\0');
+    if (RegQueryValueExW(hKey, L"PendingFileRenameOperations", nullptr, &type,
+                         reinterpret_cast<LPBYTE>(buf.data()), &cb) != ERROR_SUCCESS) {
+        RegCloseKey(hKey);
+        return;
+    }
+
+    auto to_lower_w = [](std::wstring s) {
+        for (wchar_t& ch : s) {
+            ch = static_cast<wchar_t>(std::towlower(ch));
+        }
+        return s;
+    };
+    auto normalize_path = [&](std::wstring s) {
+        if (s.rfind(L"\\??\\", 0) == 0) {
+            s.erase(0, 4);
+        }
+        for (wchar_t& ch : s) {
+            if (ch == L'/') ch = L'\\';
+        }
+        while (s.size() > 3 && s.back() == L'\\') {
+            s.pop_back();
+        }
+        return to_lower_w(std::move(s));
+    };
+
+    const std::wstring dir_norm = normalize_path(dir.wstring());
+    const std::wstring dir_prefix = dir_norm + L"\\";
+    const size_t total_wchars = cb / sizeof(wchar_t);
+
+    std::vector<wchar_t> filtered;
+    filtered.reserve(total_wchars);
+    bool changed = false;
+
+    size_t pos = 0;
+    while (pos < total_wchars && buf[pos] != L'\0') {
+        const wchar_t* src_ptr = buf.data() + pos;
+        const size_t src_len = wcslen(src_ptr);
+        pos += src_len + 1;
+
+        std::wstring dst;
+        if (pos < total_wchars) {
+            const wchar_t* dst_ptr = buf.data() + pos;
+            const size_t dst_len = wcslen(dst_ptr);
+            dst.assign(dst_ptr, dst_len);
+            pos += dst_len + 1;
+        }
+
+        const std::wstring src_str(src_ptr, src_len);
+        const std::wstring src_norm = normalize_path(src_str);
+        const bool in_dir = (src_norm == dir_norm) || (src_norm.rfind(dir_prefix, 0) == 0);
+        const bool is_old = (src_norm.size() >= 4 && src_norm.compare(src_norm.size() - 4, 4, L".old") == 0);
+
+        if (dst.empty() && in_dir && !is_old) {
+            changed = true;
+            continue;
+        }
+
+        filtered.insert(filtered.end(), src_str.begin(), src_str.end());
+        filtered.push_back(L'\0');
+        filtered.insert(filtered.end(), dst.begin(), dst.end());
+        filtered.push_back(L'\0');
+    }
+
+    if (changed) {
+        if (filtered.empty()) {
+            RegDeleteValueW(hKey, L"PendingFileRenameOperations");
+        } else {
+            filtered.push_back(L'\0'); // double-NUL terminator for REG_MULTI_SZ
+            RegSetValueExW(hKey,
+                           L"PendingFileRenameOperations",
+                           0,
+                           REG_MULTI_SZ,
+                           reinterpret_cast<const BYTE*>(filtered.data()),
+                           static_cast<DWORD>(filtered.size() * sizeof(wchar_t)));
+        }
+    }
+    RegCloseKey(hKey);
+}
+
 std::wstring get_sys32_exe(const wchar_t* name) {
     wchar_t win_dir[MAX_PATH]{};
     GetWindowsDirectoryW(win_dir, MAX_PATH);
@@ -342,6 +441,8 @@ bool perform_install(HWND ui_hwnd, std::wstring& summary_out) {
     if (std::filesystem::weakly_canonical(self_src, ec) != std::filesystem::weakly_canonical(self_dst, ec)) {
         std::filesystem::copy_file(self_src, self_dst, std::filesystem::copy_options::overwrite_existing, ec);
     }
+
+    clear_pending_deletes_for_dir(install_dir);
 
     post_progress(ui_hwnd, 50, L"配置 Windows 11 AppContainer 权限...");
     post_log(ui_hwnd, L"[3/6] 配置 AppContainer 沙箱读取执行权限...");
@@ -473,7 +574,14 @@ bool perform_uninstall(HWND ui_hwnd, std::wstring& summary_out) {
         for (const auto& p : std::filesystem::recursive_directory_iterator(install_dir, ec)) {
             if (p.is_regular_file(ec)) {
                 if (!std::filesystem::remove(p.path(), ec)) {
-                    MoveFileExW(p.path().c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+                    const auto old_path = std::filesystem::path(
+                        p.path().wstring() + L"." + std::to_wstring(GetTickCount64()) + L".old");
+                    std::filesystem::rename(p.path(), old_path, ec);
+                    if (!ec) {
+                        MoveFileExW(old_path.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+                    } else {
+                        MoveFileExW(p.path().c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+                    }
                 }
             }
         }

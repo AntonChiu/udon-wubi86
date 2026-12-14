@@ -13,6 +13,8 @@ namespace wubi::win {
 
 namespace {
 
+TrayAndManager* g_tray_for_hook = nullptr;
+
 constexpr wchar_t kHostClass[] = L"UdonWubi86_Host";
 constexpr wchar_t kManagerClass[] = L"UdonWubi86_Manager";
 constexpr wchar_t kQuickAddClass[] = L"UdonWubi86_QuickAdd";
@@ -174,6 +176,18 @@ bool TrayAndManager::create(bool show_manager_on_start) {
     RegisterHotKey(host_hwnd_, kHotkeyQuickAddId, MOD_CONTROL | MOD_ALT, 'A');
     SetTimer(host_hwnd_, kWatchTimerId, 500, nullptr);
 
+    {
+        bool initial_cm = true;
+        {
+            std::lock_guard<std::mutex> lk(engine_mutex_);
+            initial_cm = engine_.is_chinese_mode();
+        }
+        const bool initial_caps = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+        shared_mode_.init(initial_cm, initial_caps);
+    }
+    g_tray_for_hook = this;
+    ll_kb_hook_ = SetWindowsHookExW(WH_KEYBOARD_LL, ll_kb_proc, hinst_, 0);
+
     if (show_manager_on_start) {
         show_manager();
     }
@@ -246,6 +260,7 @@ void TrayAndManager::set_status_bar_enabled(bool enabled) {
 }
 
 void TrayAndManager::sync_mode_controls(bool chinese_mode, bool caps_lock) {
+    shared_mode_.update(chinese_mode, caps_lock);
     status_bar_.set_chinese_mode(chinese_mode);
     status_bar_.set_caps_lock(caps_lock);
     if (mgr_lbl_mode_) {
@@ -269,6 +284,14 @@ void TrayAndManager::toggle_mode_from_ui() {
 }
 
 void TrayAndManager::destroy() {
+    if (ll_kb_hook_) {
+        UnhookWindowsHookEx(ll_kb_hook_);
+        ll_kb_hook_ = nullptr;
+    }
+    if (g_tray_for_hook == this) {
+        g_tray_for_hook = nullptr;
+    }
+    shared_mode_.close();
     if (host_hwnd_) {
         KillTimer(host_hwnd_, kWatchTimerId);
         KillTimer(host_hwnd_, kStatusHideTimerId);
@@ -403,6 +426,12 @@ LRESULT TrayAndManager::handle_host_msg(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_SYNC_MODE:
         sync_mode_controls(wp != 0, lp != 0);
+        return 0;
+    case WM_APP_SHIFT_TOGGLE:
+        handle_shift_toggle_global();
+        return 0;
+    case WM_APP_SYNC_CAPS:
+        handle_caps_sync_global();
         return 0;
     case WM_APP_SHOW_MANAGER:
         show_manager();
@@ -969,7 +998,15 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
         pg_swallow_next_char_ = false;
         const UINT vk = static_cast<UINT>(wp);
         if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) {
-            pg_shift_alone_ = true;
+            const bool ctrl_down = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            const bool alt_down = (GetKeyState(VK_MENU) & 0x8000) != 0;
+            const bool win_down = ((GetKeyState(VK_LWIN) | GetKeyState(VK_RWIN)) & 0x8000) != 0;
+            const bool is_repeat = (lp & (1L << 30)) != 0;
+            if (ctrl_down || alt_down || win_down) {
+                pg_shift_alone_ = false;
+            } else if (!is_repeat) {
+                pg_shift_alone_ = true;
+            }
             return DefSubclassProc(hwnd, msg, wp, lp);
         }
         pg_shift_alone_ = false;
@@ -1019,7 +1056,7 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
             GetWindowRect(hwnd, &r);
             pt = {r.left + 16, r.top + 24};
         }
-        cand_win_.update_and_show(act, pt.x, pt.y, 22);
+        cand_win_.update_and_show(act, pt.x, pt.y, 22, true);
         pg_swallow_next_char_ = act.consumed &&
                                 (ascii != 0 || vk == VK_SPACE || vk == VK_BACK ||
                                  vk == VK_RETURN || vk == VK_ESCAPE);
@@ -1069,6 +1106,95 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
     }
 
     return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
+LRESULT CALLBACK TrayAndManager::ll_kb_proc(int nCode, WPARAM wp, LPARAM lp) {
+    if (nCode == HC_ACTION && lp != 0 && g_tray_for_hook != nullptr) {
+        auto* self = g_tray_for_hook;
+        const auto* pkb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lp);
+        if ((pkb->flags & LLKHF_INJECTED) == 0) {
+            const bool is_down = (wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN);
+            const bool is_up = (wp == WM_KEYUP || wp == WM_SYSKEYUP);
+            const bool is_shift =
+                (pkb->vkCode == VK_LSHIFT || pkb->vkCode == VK_RSHIFT || pkb->vkCode == VK_SHIFT);
+            if (is_down) {
+                if (is_shift) {
+                    const bool other_mod =
+                        ((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU) |
+                          GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) &
+                         0x8000) != 0;
+                    if (other_mod) {
+                        self->ll_shift_alone_ = false;
+                    } else if (!self->ll_shift_down_) {
+                        self->ll_shift_down_ = true;
+                        self->ll_shift_alone_ = true;
+                        self->ll_shift_down_tick_ = GetTickCount64();
+                    }
+                } else {
+                    self->ll_shift_alone_ = false;
+                }
+            } else if (is_up) {
+                if (is_shift) {
+                    const bool was_alone = self->ll_shift_alone_;
+                    const ULONGLONG elapsed = GetTickCount64() - self->ll_shift_down_tick_;
+                    self->ll_shift_down_ = false;
+                    self->ll_shift_alone_ = false;
+                    const bool mouse_down =
+                        ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) != 0;
+                    if (was_alone && !mouse_down && elapsed <= 600 && self->host_hwnd_) {
+                        PostMessageW(self->host_hwnd_, WM_APP_SHIFT_TOGGLE, 0, 0);
+                    }
+                } else if (pkb->vkCode == VK_CAPITAL) {
+                    if (self->host_hwnd_) {
+                        PostMessageW(self->host_hwnd_, WM_APP_SYNC_CAPS, 0, 0);
+                    }
+                }
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, nCode, wp, lp);
+}
+
+void TrayAndManager::handle_shift_toggle_global() {
+    if (!tip_active_) {
+        return;
+    }
+    HWND fg = GetForegroundWindow();
+    if ((manager_hwnd_ && fg == manager_hwnd_) || (quickadd_hwnd_ && fg == quickadd_hwnd_)) {
+        return;
+    }
+    const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+    if (caps_lock) {
+        return;
+    }
+    KeyAction act;
+    {
+        std::lock_guard<std::mutex> lk(engine_mutex_);
+        act = engine_.toggle_mode();
+    }
+    sync_mode_controls(act.chinese_mode, caps_lock);
+    cand_win_.show_status_toast(act.status_toast, 0, 0, 22);
+}
+
+void TrayAndManager::handle_caps_sync_global() {
+    if (!tip_active_) {
+        return;
+    }
+    const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+    bool hid = false;
+    bool cm = true;
+    {
+        std::lock_guard<std::mutex> lk(engine_mutex_);
+        if (caps_lock && engine_.has_composition()) {
+            engine_.reset_composition(false);
+            hid = true;
+        }
+        cm = engine_.is_chinese_mode();
+    }
+    if (hid) {
+        cand_win_.hide();
+    }
+    sync_mode_controls(cm, caps_lock);
 }
 
 } // namespace wubi::win

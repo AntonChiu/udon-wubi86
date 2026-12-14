@@ -1,5 +1,6 @@
 param(
-    [string]$Version = "1.0.0"
+    [string]$Version = "1.0.0",
+    [switch]$Clean
 )
 
 $ErrorActionPreference = "Stop"
@@ -44,15 +45,18 @@ if ($needsDictRebuild) {
 $Build64 = Join-Path $Root "build\x64"
 $Build32 = Join-Path $Root "build\x86"
 $DistDir = Join-Path $Root "dist"
+if ($Clean) {
+    Remove-Item -Path $Build64, $Build32 -Recurse -Force -ErrorAction SilentlyContinue
+}
 New-Item -ItemType Directory -Force -Path $Build64, $Build32, "$DistDir\data" | Out-Null
 
 Write-Host "[2/6] Building x64 core, daemon & TSF..."
-$cmd64 = "`"$Vcvars64`" && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_INSTALLER=OFF -DUDON_VERSION=`"$Version`" -S `"$Root`" -B `"$Build64`" && `"$CmakeExe`" --build `"$Build64`""
+$cmd64 = "call `"$Vcvars64`" && chcp 65001 >nul && set VSLANG=1033 && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_INSTALLER=OFF -DUDON_VERSION=`"$Version`" -S `"$Root`" -B `"$Build64`" && `"$CmakeExe`" --build `"$Build64`""
 cmd.exe /c $cmd64
 if ($LASTEXITCODE -ne 0) { throw "x64 build failed" }
 
 Write-Host "[3/6] Building x86 TSF DLL (for 32-bit Windows apps)..."
-$cmd32 = "`"$Vcvars32`" && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_TSF_ONLY=ON -S `"$Root`" -B `"$Build32`" && `"$CmakeExe`" --build `"$Build32`""
+$cmd32 = "call `"$Vcvars32`" && chcp 65001 >nul && set VSLANG=1033 && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_TSF_ONLY=ON -S `"$Root`" -B `"$Build32`" && `"$CmakeExe`" --build `"$Build32`""
 cmd.exe /c $cmd32
 if ($LASTEXITCODE -ne 0) { throw "x86 TSF build failed" }
 
@@ -68,12 +72,23 @@ Copy-Item "$PSScriptRoot\uninstall.ps1" "$DistDir\uninstall.ps1" -Force
 Copy-Item "$PSScriptRoot\install_tsf.bat" "$DistDir\install_tsf.bat" -Force
 Copy-Item "$PSScriptRoot\uninstall_tsf.bat" "$DistDir\uninstall_tsf.bat" -Force
 
+foreach ($binName in @("Wubi86Daemon.exe", "Wubi86TSF_x64.dll", "Wubi86TSF_x86.dll")) {
+    $binPath = Join-Path $DistDir $binName
+    $utf16Text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($binPath))
+    if ($utf16Text.IndexOf("\\.\pipe\UdonWubi86_IPC", [System.StringComparison]::Ordinal) -lt 0) {
+        throw "Pipe verification failed: $binName does not contain \\.\pipe\UdonWubi86_IPC"
+    }
+    if ($utf16Text.IndexOf("\\.\pipe\MoYunWubi86_IPC", [System.StringComparison]::Ordinal) -ge 0) {
+        throw "Pipe verification failed: $binName still contains legacy \\.\pipe\MoYunWubi86_IPC"
+    }
+}
+
 Write-Host "[5/6] Packing LZMS payload for single-EXE installer..."
 python "$Root\tools\pack_payload.py" --dist-dir "$DistDir" --out-bin "$Build64\payload.bin" --out-rc "$Build64\installer_res.rc"
 if ($LASTEXITCODE -ne 0) { throw "pack_payload.py failed" }
 
 Write-Host "[6/6] Building UdonWubi86-Setup-v$Version.exe..."
-$cmdInst = "`"$Vcvars64`" && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_INSTALLER=ON -DUDON_VERSION=`"$Version`" -S `"$Root`" -B `"$Build64`" && `"$CmakeExe`" --build `"$Build64`" --target UdonWubi86Setup"
+$cmdInst = "call `"$Vcvars64`" && chcp 65001 >nul && set VSLANG=1033 && `"$CmakeExe`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DWUBI_BUILD_INSTALLER=ON -DUDON_VERSION=`"$Version`" -S `"$Root`" -B `"$Build64`" && `"$CmakeExe`" --build `"$Build64`" --target UdonWubi86Setup"
 cmd.exe /c $cmdInst
 if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
 

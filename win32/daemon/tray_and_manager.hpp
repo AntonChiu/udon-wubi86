@@ -10,6 +10,7 @@
 
 #include "candidate_window.hpp"
 #include "status_bar.hpp"
+#include "../common/shared_mode.hpp"
 #include "wubi/dict_format.hpp"
 #include "wubi/engine.hpp"
 #include "wubi/user_dict.hpp"
@@ -28,6 +29,8 @@ constexpr UINT WM_APP_REFRESH_PHRASES = WM_APP + 106;
 constexpr UINT WM_APP_TIP_ACTIVE = WM_APP + 107;
 constexpr UINT WM_APP_TIP_INACTIVE = WM_APP + 108;
 constexpr UINT WM_APP_SYNC_MODE = WM_APP + 109;
+constexpr UINT WM_APP_SHIFT_TOGGLE = WM_APP + 110;
+constexpr UINT WM_APP_SYNC_CAPS = WM_APP + 111;
 
 struct UiCandidateUpdate {
     KeyAction action;
@@ -62,11 +65,14 @@ private:
     static LRESULT CALLBACK manager_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     static LRESULT CALLBACK quickadd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     static LRESULT CALLBACK playground_edit_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR uIdSubclass, DWORD_PTR dwRefData);
+    static LRESULT CALLBACK ll_kb_proc(int nCode, WPARAM wp, LPARAM lp);
 
     LRESULT handle_host_msg(UINT msg, WPARAM wp, LPARAM lp);
     LRESULT handle_manager_msg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     LRESULT handle_quickadd_msg(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     LRESULT handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+    void handle_shift_toggle_global();
+    void handle_caps_sync_global();
 
     void create_manager_window();
     void create_quickadd_window();
@@ -121,6 +127,12 @@ private:
     bool show_tray_icon_ = false;
     bool tip_active_ = false;
     bool tray_added_ = false;
+
+    wubi::ipc::SharedModeWriter shared_mode_;
+    HHOOK ll_kb_hook_ = nullptr;
+    bool ll_shift_down_ = false;
+    bool ll_shift_alone_ = false;
+    ULONGLONG ll_shift_down_tick_ = 0;
 };
 
 } // namespace wubi::win
