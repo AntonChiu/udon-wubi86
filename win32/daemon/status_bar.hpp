@@ -34,6 +34,7 @@ public:
     void hide();
     bool is_visible() const noexcept;
     void set_chinese_mode(bool chinese_mode);
+    void set_caps_lock(bool caps_lock);
 
     HWND hwnd() const noexcept { return hwnd_; }
 
@@ -61,6 +62,9 @@ private:
     Microsoft::WRL::ComPtr<IDWriteTextFormat> fmt_btn_;
 
     bool chinese_mode_ = true;
+    bool caps_lock_ = false;
+    bool light_theme_ = true;
+    bool acrylic_ok_ = false;
     int hover_btn_ = -1;
     int pressed_btn_ = -1;
     bool tracking_leave_ = false;

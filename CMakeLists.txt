@@ -35,6 +35,7 @@ if(NOT WUBI_BUILD_TSF_ONLY)
             win32/daemon/candidate_window.cpp
             win32/daemon/status_bar.cpp
             win32/daemon/tray_and_manager.cpp
+            win32/common/app_icon.rc
         )
         target_link_libraries(Wubi86Daemon PRIVATE
             wubi_core
@@ -56,6 +57,7 @@ if(WIN32)
         win32/tsf/text_service.cpp
         win32/tsf/ipc_client.cpp
         win32/tsf/Wubi86TSF.def
+        win32/common/app_icon.rc
     )
     target_include_directories(Wubi86TSF PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/core/include

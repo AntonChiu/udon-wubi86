@@ -219,6 +219,10 @@ STDAPI DllCanUnloadNow() {
 
 STDAPI DllRegisterServer() {
     const HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    // Clear any previously cached TIP profile/name before re-registering (helps upgrades/renames refresh cleanly)
+    wubi::tsf::install_layout_or_tip(true);
+    wubi::tsf::unregister_tsf_profile();
+
     if (!wubi::tsf::register_com_server()) {
         if (SUCCEEDED(hrCo)) CoUninitialize();
         return E_FAIL;

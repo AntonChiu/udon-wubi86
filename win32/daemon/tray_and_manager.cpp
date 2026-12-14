@@ -147,7 +147,8 @@ bool TrayAndManager::create(bool show_manager_on_start) {
     wcm.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wcm.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     wcm.lpszClassName = kManagerClass;
-    wcm.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    wcm.hIcon = LoadIconW(hinst_, MAKEINTRESOURCEW(100));
+    if (!wcm.hIcon) wcm.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassExW(&wcm);
 
     WNDCLASSEXW wcq{};
@@ -204,7 +205,8 @@ void TrayAndManager::set_tray_visible(bool visible) {
         nid.uID = 1;
         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         nid.uCallbackMessage = WM_APP_TRAY_ICON;
-        nid.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+        nid.hIcon = LoadIconW(hinst_, MAKEINTRESOURCEW(100));
+        if (!nid.hIcon) nid.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
         wcscpy_s(nid.szTip, L"乌冬五笔86 (Ctrl+Alt+A 快速加词)");
         tray_added_ = Shell_NotifyIconW(NIM_ADD, &nid) != FALSE;
     } else if (!visible && tray_added_) {
@@ -243,12 +245,15 @@ void TrayAndManager::set_status_bar_enabled(bool enabled) {
     save_ui_prefs();
 }
 
-void TrayAndManager::sync_mode_controls(bool chinese_mode) {
+void TrayAndManager::sync_mode_controls(bool chinese_mode, bool caps_lock) {
     status_bar_.set_chinese_mode(chinese_mode);
+    status_bar_.set_caps_lock(caps_lock);
     if (mgr_lbl_mode_) {
-        SetWindowTextW(mgr_lbl_mode_,
-                       chinese_mode ? L"当前模式：中文五笔86（按 Shift 切换中/英）"
-                                    : L"当前模式：英文直通（按 Shift 切回五笔）");
+        const wchar_t* msg = caps_lock
+                                 ? L"当前模式：CapsLock 大写直通（再按 CapsLock 恢复）"
+                                 : (chinese_mode ? L"当前模式：中文五笔86（按 Shift 切换中/英）"
+                                                 : L"当前模式：英文直通（按 Shift 切回五笔）");
+        SetWindowTextW(mgr_lbl_mode_, msg);
     }
 }
 
@@ -258,7 +263,8 @@ void TrayAndManager::toggle_mode_from_ui() {
         std::lock_guard<std::mutex> lk(engine_mutex_);
         act = engine_.toggle_mode();
     }
-    sync_mode_controls(act.chinese_mode);
+    const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+    sync_mode_controls(act.chinese_mode, caps_lock);
     cand_win_.show_status_toast(act.status_toast, 0, 0, 22);
 }
 
@@ -387,7 +393,7 @@ LRESULT TrayAndManager::handle_host_msg(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_TIP_ACTIVE:
         KillTimer(host_hwnd_, kStatusHideTimerId);
         tip_active_ = true;
-        sync_mode_controls(wp != 0);
+        sync_mode_controls(wp != 0, lp != 0);
         if (show_status_bar_) {
             status_bar_.show();
         }
@@ -396,7 +402,7 @@ LRESULT TrayAndManager::handle_host_msg(UINT msg, WPARAM wp, LPARAM lp) {
         SetTimer(host_hwnd_, kStatusHideTimerId, 250, nullptr);
         return 0;
     case WM_APP_SYNC_MODE:
-        sync_mode_controls(wp != 0);
+        sync_mode_controls(wp != 0, lp != 0);
         return 0;
     case WM_APP_SHOW_MANAGER:
         show_manager();
@@ -945,7 +951,8 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
             std::lock_guard<std::mutex> lk(engine_mutex_);
             cm = engine_.is_chinese_mode();
         }
-        PostMessageW(host_hwnd_, WM_APP_TIP_ACTIVE, cm ? 1 : 0, 0);
+        const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+        PostMessageW(host_hwnd_, WM_APP_TIP_ACTIVE, cm ? 1 : 0, caps_lock ? 1 : 0);
         return DefSubclassProc(hwnd, msg, wp, lp);
     }
 
@@ -961,15 +968,23 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
     if (msg == WM_KEYDOWN) {
         pg_swallow_next_char_ = false;
         const UINT vk = static_cast<UINT>(wp);
-        if (vk == VK_SHIFT) {
+        if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) {
             pg_shift_alone_ = true;
             return DefSubclassProc(hwnd, msg, wp, lp);
         }
         pg_shift_alone_ = false;
 
+        if (vk == VK_CAPITAL) {
+            std::lock_guard<std::mutex> lk(engine_mutex_);
+            engine_.reset_composition();
+            cand_win_.hide();
+            return DefSubclassProc(hwnd, msg, wp, lp);
+        }
+
         const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
         const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
         const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
         if (ctrl || alt) {
             return DefSubclassProc(hwnd, msg, wp, lp);
         }
@@ -985,10 +1000,10 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
         KeyAction act;
         {
             std::lock_guard<std::mutex> lk(engine_mutex_);
-            if (!engine_.should_eat_key(vk, ascii, ctrl, alt)) {
+            if (!engine_.should_eat_key(vk, ascii, shift, ctrl, alt, caps_lock)) {
                 return DefSubclassProc(hwnd, msg, wp, lp);
             }
-            act = engine_.handle_key(vk, ascii, shift, ctrl, alt);
+            act = engine_.handle_key(vk, ascii, shift, ctrl, alt, caps_lock);
         }
 
         if (!act.commit_text.empty()) {
@@ -1011,7 +1026,7 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
         return 0;
     }
 
-    if (msg == WM_KEYUP && wp == VK_SHIFT) {
+    if (msg == WM_KEYUP && (wp == VK_SHIFT || wp == VK_LSHIFT || wp == VK_RSHIFT)) {
         if (pg_shift_alone_) {
             pg_shift_alone_ = false;
             KeyAction act;
@@ -1023,13 +1038,25 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
                 const std::wstring wcommit = utf8_to_wide(act.commit_text);
                 SendMessageW(hwnd, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(wcommit.c_str()));
             }
-            sync_mode_controls(act.chinese_mode);
+            const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+            sync_mode_controls(act.chinese_mode, caps_lock);
             POINT pt{0, 0};
             if (GetCaretPos(&pt)) {
                 ClientToScreen(hwnd, &pt);
             }
             cand_win_.show_status_toast(act.status_toast, pt.x, pt.y, 22);
         }
+        return DefSubclassProc(hwnd, msg, wp, lp);
+    }
+
+    if (msg == WM_KEYUP && wp == VK_CAPITAL) {
+        bool cm = true;
+        {
+            std::lock_guard<std::mutex> lk(engine_mutex_);
+            cm = engine_.is_chinese_mode();
+        }
+        const bool caps_lock = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+        sync_mode_controls(cm, caps_lock);
         return DefSubclassProc(hwnd, msg, wp, lp);
     }
 

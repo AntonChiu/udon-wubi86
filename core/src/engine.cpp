@@ -52,22 +52,25 @@ void WubiEngine::set_config(const EngineConfig& cfg) {
     refresh_candidates();
 }
 
-bool WubiEngine::should_eat_key(uint32_t vk, char ascii, bool ctrl, bool alt) const noexcept {
-    if (ctrl || alt || !chinese_mode_) {
+bool WubiEngine::should_eat_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock) const noexcept {
+    if (ctrl || alt || !chinese_mode_ || caps_lock) {
         return false;
     }
 
-    const char lower = (ascii >= 'A' && ascii <= 'Z') ? static_cast<char>(ascii - 'A' + 'a') : ascii;
-
-    if (is_wubi_letter(lower)) {
+    const bool is_alpha = (ascii >= 'a' && ascii <= 'z') || (ascii >= 'A' && ascii <= 'Z');
+    if (is_alpha) {
+        // Shift + letter: pass through when idle (types uppercase directly); eat when composing to commit + uppercase
+        if (shift && buffer_.empty()) {
+            return false;
+        }
         return true;
     }
 
     if (!buffer_.empty()) {
-        if (lower >= '1' && lower <= static_cast<char>('0' + config_.page_size)) {
+        if (ascii >= '1' && ascii <= static_cast<char>('0' + config_.page_size)) {
             return true;
         }
-        if (lower == '-' || lower == '=') {
+        if (ascii == '-' || ascii == '=') {
             return true;
         }
         switch (vk) {
@@ -128,13 +131,24 @@ void WubiEngine::refresh_candidates() {
     query_candidates();
 }
 
-KeyAction WubiEngine::handle_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt) {
-    (void)shift;
-    if (ctrl || alt || !chinese_mode_) {
+KeyAction WubiEngine::handle_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock) {
+    if (ctrl || alt || !chinese_mode_ || caps_lock) {
         return build_action(false);
     }
 
+    const bool is_alpha = (ascii >= 'a' && ascii <= 'z') || (ascii >= 'A' && ascii <= 'Z');
     const char lower = (ascii >= 'A' && ascii <= 'Z') ? static_cast<char>(ascii - 'A' + 'a') : ascii;
+
+    // 0. Shift + Letter: pass through uppercase directly when idle, or commit top + uppercase when composing
+    if (shift && is_alpha) {
+        if (buffer_.empty()) {
+            return build_action(false);
+        }
+        std::string commit = commit_selected_or_clear();
+        const char upper = (ascii >= 'a' && ascii <= 'z') ? static_cast<char>(ascii - 'a' + 'A') : ascii;
+        commit.push_back(upper);
+        return build_action(true, std::move(commit));
+    }
 
     // 1. Letters a..z
     if (is_wubi_letter(lower)) {

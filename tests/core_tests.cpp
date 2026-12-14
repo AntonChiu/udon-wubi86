@@ -200,12 +200,35 @@ int main(int argc, char** argv) {
         // Chinese punctuation & Shift mode toggle
         auto comma = engine.handle_key(0, ',', false, false, false);
         CHECK(comma.consumed && comma.commit_text == "，");
+
+        // Shift + letter when idle passes uppercase through without stealing
+        CHECK(!engine.should_eat_key('A', 'A', true, false, false, false));
+        auto shift_idle = engine.handle_key('A', 'A', true, false, false, false);
+        CHECK(!shift_idle.consumed);
+
+        // Shift + letter while composing commits top candidate + uppercase letter
+        type_seq(engine, "drlt");
+        CHECK(engine.should_eat_key('A', 'A', true, false, false, false));
+        auto shift_comp = engine.handle_key('A', 'A', true, false, false, false);
+        CHECK(shift_comp.consumed && shift_comp.commit_text == "愿力A" && shift_comp.preedit.empty());
+
+        // Shift + punctuation maps to Chinese punctuation when CapsLock is off
+        auto bang = engine.handle_key('1', '!', true, false, false, false);
+        CHECK(bang.consumed && bang.commit_text == "！");
+
+        // CapsLock ON bypasses Chinese composition & punctuation completely
+        CHECK(!engine.should_eat_key('D', 'D', false, false, false, true));
+        auto caps_d = engine.handle_key('D', 'D', false, false, false, true);
+        CHECK(!caps_d.consumed);
+        auto caps_comma = engine.handle_key(0, ',', false, false, false, true);
+        CHECK(!caps_comma.consumed);
+
         auto toggle = engine.toggle_mode();
         CHECK(!toggle.chinese_mode && toggle.status_toast == "英");
         auto eng_a = engine.handle_key('A', 'a', false, false, false);
         CHECK(!eng_a.consumed);
 
-        std::cout << "[PASS] Engine custom phrases, 4-code unique auto-commit, 5th-key auto-commit, wildcard & punctuation\n";
+        std::cout << "[PASS] Engine custom phrases, 4-code unique auto-commit, 5th-key auto-commit, Shift/CapsLock, wildcard & punctuation\n";
     }
 
     // 3. Persistence reload

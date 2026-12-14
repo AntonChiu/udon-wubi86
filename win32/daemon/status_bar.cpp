@@ -1,27 +1,20 @@
 #include "status_bar.hpp"
 
 #include "../common/paths.hpp"
+#include "win11_theme.hpp"
 
-#include <dwmapi.h>
 #include <windowsx.h>
 
 #include <algorithm>
 #include <cmath>
 #include <string>
 
-#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
-#define DWMWA_WINDOW_CORNER_PREFERENCE 33
-#endif
-#ifndef DWMWCP_ROUND
-#define DWMWCP_ROUND 2
-#endif
-
 namespace wubi::win {
 
 namespace {
 
 constexpr wchar_t kStatusBarClass[] = L"UdonWubi86_StatusBar";
-constexpr float kBarDipW = 188.0f;
+constexpr float kBarDipW = 192.0f;
 constexpr float kBarDipH = 38.0f;
 
 struct BtnRect {
@@ -32,10 +25,10 @@ struct BtnRect {
 };
 
 constexpr BtnRect kBtnRects[4] = {
-    {6.0f, 5.0f, 34.0f, 33.0f},   // 0: 墨 (brand / drag)
-    {38.0f, 5.0f, 74.0f, 33.0f},  // 1: 中 / 英
-    {78.0f, 5.0f, 128.0f, 33.0f}, // 2: +词
-    {132.0f, 5.0f, 182.0f, 33.0f} // 3: 词库
+    {6.0f, 5.0f, 36.0f, 33.0f},   // 0: Udon bowl logo (drag / workbench)
+    {40.0f, 5.0f, 76.0f, 33.0f},  // 1: 中 / 英 / A (CapsLock)
+    {80.0f, 5.0f, 130.0f, 33.0f}, // 2: +词
+    {134.0f, 5.0f, 186.0f, 33.0f} // 3: 词库
 };
 
 } // namespace
@@ -47,6 +40,7 @@ StatusBarWindow::~StatusBarWindow() {
 bool StatusBarWindow::create(HINSTANCE hInst, Callbacks callbacks) {
     hinst_ = hInst;
     callbacks_ = std::move(callbacks);
+    light_theme_ = is_windows_light_theme();
 
     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d_factory_.GetAddressOf()))) {
         return false;
@@ -88,7 +82,7 @@ bool StatusBarWindow::create(HINSTANCE hInst, Callbacks callbacks) {
     RegisterClassExW(&wc);
 
     hwnd_ = CreateWindowExW(
-        WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+        WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         kStatusBarClass,
         L"",
         WS_POPUP,
@@ -104,10 +98,7 @@ bool StatusBarWindow::create(HINSTANCE hInst, Callbacks callbacks) {
         return false;
     }
 
-    SetLayeredWindowAttributes(hwnd_, 0, 246, LWA_ALPHA);
-    const DWORD corner_pref = DWMWCP_ROUND;
-    DwmSetWindowAttribute(hwnd_, DWMWA_WINDOW_CORNER_PREFERENCE, &corner_pref, sizeof(corner_pref));
-
+    acrylic_ok_ = apply_win11_acrylic(hwnd_, !light_theme_);
     update_dpi_and_size();
     load_initial_position();
     return true;
@@ -154,6 +145,15 @@ void StatusBarWindow::set_chinese_mode(bool chinese_mode) {
     }
 }
 
+void StatusBarWindow::set_caps_lock(bool caps_lock) {
+    if (caps_lock_ != caps_lock) {
+        caps_lock_ = caps_lock;
+        if (hwnd_ && IsWindowVisible(hwnd_)) {
+            InvalidateRect(hwnd_, nullptr, FALSE);
+        }
+    }
+}
+
 LRESULT CALLBACK StatusBarWindow::wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     StatusBarWindow* self = nullptr;
     if (msg == WM_NCCREATE) {
@@ -174,6 +174,12 @@ LRESULT StatusBarWindow::handle_msg(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
+
+    case WM_SETTINGCHANGE:
+        light_theme_ = is_windows_light_theme();
+        acrylic_ok_ = apply_win11_acrylic(hwnd_, !light_theme_);
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        return 0;
 
     case WM_MOUSEMOVE: {
         if (!tracking_leave_) {
@@ -370,13 +376,20 @@ bool StatusBarWindow::ensure_device_resources() {
     const D2D1_SIZE_U size = D2D1::SizeU(
         static_cast<UINT32>(std::max<LONG>(1, rc.right - rc.left)),
         static_cast<UINT32>(std::max<LONG>(1, rc.bottom - rc.top)));
-    auto props = D2D1::RenderTargetProperties();
+    auto props = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
     props.dpiX = 96.0f * dpi_scale_;
     props.dpiY = 96.0f * dpi_scale_;
-    return SUCCEEDED(d2d_factory_->CreateHwndRenderTarget(
+    const HRESULT hr = d2d_factory_->CreateHwndRenderTarget(
         props,
         D2D1::HwndRenderTargetProperties(hwnd_, size),
-        render_target_.GetAddressOf()));
+        render_target_.GetAddressOf());
+    if (SUCCEEDED(hr) && render_target_) {
+        render_target_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        return true;
+    }
+    return false;
 }
 
 void StatusBarWindow::discard_device_resources() {
@@ -389,68 +402,147 @@ void StatusBarWindow::render() {
     }
 
     render_target_->BeginDraw();
-    render_target_->Clear(D2D1::ColorF(0x1E222Au, 1.0f));
+    if (acrylic_ok_) {
+        render_target_->Clear(D2D1::ColorF(0, 0.0f));
+    } else {
+        render_target_->Clear(light_theme_ ? D2D1::ColorF(0xF7F9FCu, 1.0f) : D2D1::ColorF(0x20242Cu, 1.0f));
+    }
 
+    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> tint_brush;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> border_brush;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> accent_brush;
+    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> amber_brush;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> pill_bg_brush;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> hover_brush;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> text_brush;
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> gold_brush;
+    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> white_brush;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> muted_brush;
 
-    render_target_->CreateSolidColorBrush(D2D1::ColorF(0x3B4354u), border_brush.GetAddressOf());
-    render_target_->CreateSolidColorBrush(D2D1::ColorF(0x2E6BE6u), accent_brush.GetAddressOf());
-    render_target_->CreateSolidColorBrush(D2D1::ColorF(0x2B3240u), pill_bg_brush.GetAddressOf());
-    render_target_->CreateSolidColorBrush(D2D1::ColorF(0x343D4Eu), hover_brush.GetAddressOf());
-    render_target_->CreateSolidColorBrush(D2D1::ColorF(0xF3F6FCu), text_brush.GetAddressOf());
-    render_target_->CreateSolidColorBrush(D2D1::ColorF(0xF5B942u), gold_brush.GetAddressOf());
-    render_target_->CreateSolidColorBrush(D2D1::ColorF(0xC5CEDFu), muted_brush.GetAddressOf());
+    if (light_theme_) {
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.28f), tint_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.11f), border_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x0067C0u, 1.0f), accent_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xD97706u, 1.0f), amber_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.05f), pill_bg_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.09f), hover_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x171A21u, 1.0f), text_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xFFFFFFu, 1.0f), white_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x475060u, 1.0f), muted_brush.GetAddressOf());
+    } else {
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0.11f, 0.12f, 0.15f, 0.34f), tint_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.12f), border_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0x2E6BE6u, 1.0f), accent_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xF5B942u, 1.0f), amber_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.07f), pill_bg_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.13f), hover_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xF3F6FCu, 1.0f), text_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xFFFFFFu, 1.0f), white_brush.GetAddressOf());
+        render_target_->CreateSolidColorBrush(D2D1::ColorF(0xCBD4E4u, 1.0f), muted_brush.GetAddressOf());
+    }
 
+    if (acrylic_ok_) {
+        render_target_->FillRectangle(D2D1::RectF(0, 0, kBarDipW, kBarDipH), tint_brush.Get());
+    }
     const D2D1_ROUNDED_RECT outer = D2D1::RoundedRect(
-        D2D1::RectF(0.75f, 0.75f, kBarDipW - 0.75f, kBarDipH - 0.75f),
+        D2D1::RectF(0.5f, 0.5f, kBarDipW - 0.5f, kBarDipH - 0.5f),
         10.0f,
         10.0f);
-    render_target_->DrawRoundedRectangle(outer, border_brush.Get(), 1.25f);
+    render_target_->DrawRoundedRectangle(outer, border_brush.Get(), 1.0f);
 
+    const wchar_t* mode_label = caps_lock_ ? L"A" : (chinese_mode_ ? L"中" : L"英");
+
+    // Button 0: Direct2D vector mini Udon Bowl badge
+    {
+        const auto& b0 = kBtnRects[0];
+        const D2D1_ROUNDED_RECT rr0 = D2D1::RoundedRect(
+            D2D1::RectF(b0.left, b0.top, b0.right, b0.bottom), 6.0f, 6.0f);
+        render_target_->FillRoundedRectangle(
+            rr0, (hover_btn_ == 0 || pressed_btn_ == 0) ? hover_brush.Get() : accent_brush.Get());
+
+        // Noodle wave arc above bowl
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> wave_geo;
+        if (SUCCEEDED(d2d_factory_->CreatePathGeometry(wave_geo.GetAddressOf()))) {
+            Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
+            if (SUCCEEDED(wave_geo->Open(sink.GetAddressOf()))) {
+                sink->BeginFigure(D2D1::Point2F(13.0f, 15.5f), D2D1_FIGURE_BEGIN_HOLLOW);
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(16.5f, 11.5f),
+                    D2D1::Point2F(21.0f, 17.5f),
+                    D2D1::Point2F(24.5f, 13.0f)));
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(26.5f, 11.5f),
+                    D2D1::Point2F(28.0f, 13.5f),
+                    D2D1::Point2F(29.0f, 15.5f)));
+                sink->EndFigure(D2D1_FIGURE_END_OPEN);
+                sink->Close();
+                render_target_->DrawGeometry(
+                    wave_geo.Get(),
+                    (hover_btn_ == 0 || pressed_btn_ == 0) ? accent_brush.Get() : amber_brush.Get(),
+                    2.0f);
+            }
+        }
+        // Bowl silhouette (rounded lower cup + rim)
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> bowl_geo;
+        if (SUCCEEDED(d2d_factory_->CreatePathGeometry(bowl_geo.GetAddressOf()))) {
+            Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
+            if (SUCCEEDED(bowl_geo->Open(sink.GetAddressOf()))) {
+                sink->BeginFigure(D2D1::Point2F(11.5f, 18.0f), D2D1_FIGURE_BEGIN_FILLED);
+                sink->AddLine(D2D1::Point2F(30.5f, 18.0f));
+                sink->AddArc(D2D1::ArcSegment(
+                    D2D1::Point2F(11.5f, 18.0f),
+                    D2D1::SizeF(9.5f, 9.0f),
+                    0.0f,
+                    D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                    D2D1_ARC_SIZE_SMALL));
+                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                sink->Close();
+                render_target_->FillGeometry(
+                    bowl_geo.Get(),
+                    (hover_btn_ == 0 || pressed_btn_ == 0) ? text_brush.Get() : white_brush.Get());
+            }
+        }
+    }
+
+    // Buttons 1..3
     const wchar_t* labels[4] = {
-        L"乌",
-        chinese_mode_ ? L"中" : L"英",
+        L"",
+        mode_label,
         L"+词",
         L"词库",
     };
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 1; i < 4; ++i) {
         const auto& br = kBtnRects[i];
         const D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(
             D2D1::RectF(br.left, br.top, br.right, br.bottom), 6.0f, 6.0f);
 
         if (i == 1) {
-            render_target_->FillRoundedRectangle(
-                rr,
-                chinese_mode_ ? accent_brush.Get()
-                              : (hover_btn_ == 1 ? hover_brush.Get() : pill_bg_brush.Get()));
+            if (caps_lock_) {
+                render_target_->FillRoundedRectangle(rr, amber_brush.Get());
+            } else if (chinese_mode_) {
+                render_target_->FillRoundedRectangle(rr, accent_brush.Get());
+            } else {
+                render_target_->FillRoundedRectangle(
+                    rr, hover_btn_ == 1 ? hover_brush.Get() : pill_bg_brush.Get());
+            }
         } else if (hover_btn_ == i || pressed_btn_ == i) {
             render_target_->FillRoundedRectangle(rr, hover_brush.Get());
-        } else if (i == 0) {
-            render_target_->FillRoundedRectangle(rr, pill_bg_brush.Get());
         }
 
-        IDWriteTextFormat* fmt = (i == 0) ? fmt_brand_.Get() : fmt_btn_.Get();
-        fmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-        fmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        fmt_btn_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        fmt_btn_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
 
         ID2D1SolidColorBrush* fg = text_brush.Get();
-        if (i == 0) {
-            fg = gold_brush.Get();
-        } else if (i != 1 && hover_btn_ != i) {
+        if (i == 1) {
+            fg = (caps_lock_ || chinese_mode_) ? white_brush.Get() : text_brush.Get();
+        } else if (hover_btn_ != i) {
             fg = muted_brush.Get();
         }
 
         render_target_->DrawText(
             labels[i],
             static_cast<UINT32>(wcslen(labels[i])),
-            fmt,
+            fmt_btn_.Get(),
             D2D1::RectF(br.left, br.top, br.right, br.bottom),
             fg);
     }

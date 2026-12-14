@@ -8,7 +8,7 @@
 namespace wubi::ipc {
 
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\UdonWubi86_IPC";
-constexpr uint32_t kProtoVersion = 1;
+constexpr uint32_t kProtoVersion = 2;
 
 enum class MsgType : uint16_t {
     Ping = 1,
@@ -27,7 +27,7 @@ struct Request {
     MsgType type = MsgType::Ping;
     uint32_t vk = 0;
     char ascii = 0;
-    uint8_t modifiers = 0; // bit0=shift, bit1=ctrl, bit2=alt
+    uint8_t modifiers = 0; // bit0=shift, bit1=ctrl, bit2=alt, bit3=caps_lock
     int32_t caret_x = 0;
     int32_t caret_y = 0;
     int32_t caret_h = 20;
@@ -45,6 +45,7 @@ struct Response {
     bool ok = true;
     bool consumed = false;
     bool chinese_mode = true;
+    bool caps_lock = false;
     std::string commit_text;
     std::string preedit;
     uint32_t page_index = 0;
@@ -168,6 +169,7 @@ inline std::vector<uint8_t> serialize_response(const Response& resp) {
     detail::append_u8(buf, resp.ok ? 1 : 0);
     detail::append_u8(buf, resp.consumed ? 1 : 0);
     detail::append_u8(buf, resp.chinese_mode ? 1 : 0);
+    detail::append_u8(buf, resp.caps_lock ? 1 : 0);
     detail::append_str(buf, resp.commit_text);
     detail::append_str(buf, resp.preedit);
     detail::append_u32(buf, resp.page_index);
@@ -188,14 +190,16 @@ inline bool deserialize_response(const uint8_t* data, size_t len, Response& resp
     const uint8_t* p = data;
     const uint8_t* end = data + len;
     uint32_t ver = 0;
-    uint8_t b0 = 0, b1 = 0, b2 = 0;
+    uint8_t b0 = 0, b1 = 0, b2 = 0, b3 = 0;
     if (!detail::read_u32(p, end, ver) || ver != kProtoVersion) return false;
     if (!detail::read_u8(p, end, b0)) return false;
     if (!detail::read_u8(p, end, b1)) return false;
     if (!detail::read_u8(p, end, b2)) return false;
+    if (!detail::read_u8(p, end, b3)) return false;
     resp.ok = (b0 != 0);
     resp.consumed = (b1 != 0);
     resp.chinese_mode = (b2 != 0);
+    resp.caps_lock = (b3 != 0);
     if (!detail::read_str(p, end, resp.commit_text)) return false;
     if (!detail::read_str(p, end, resp.preedit)) return false;
     if (!detail::read_u32(p, end, resp.page_index)) return false;

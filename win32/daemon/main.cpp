@@ -73,24 +73,35 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
 
     switch (req.type) {
     case MsgType::Ping: {
-        std::lock_guard<std::mutex> lk(state.mutex);
-        wubi::ipc::Response r;
-        r.ok = true;
-        r.chinese_mode = state.engine->is_chinese_mode();
-        return r;
-    }
-    case MsgType::TipActivated: {
+        const bool caps_lock = (req.modifiers & 8u) != 0;
         bool cm = true;
         {
             std::lock_guard<std::mutex> lk(state.mutex);
             cm = state.engine->is_chinese_mode();
         }
         if (state.host_hwnd) {
-            PostMessageW(state.host_hwnd, wubi::win::WM_APP_TIP_ACTIVE, cm ? 1 : 0, 0);
+            PostMessageW(state.host_hwnd, wubi::win::WM_APP_SYNC_MODE, cm ? 1 : 0, caps_lock ? 1 : 0);
         }
         wubi::ipc::Response r;
         r.ok = true;
         r.chinese_mode = cm;
+        r.caps_lock = caps_lock;
+        return r;
+    }
+    case MsgType::TipActivated: {
+        const bool caps_lock = (req.modifiers & 8u) != 0;
+        bool cm = true;
+        {
+            std::lock_guard<std::mutex> lk(state.mutex);
+            cm = state.engine->is_chinese_mode();
+        }
+        if (state.host_hwnd) {
+            PostMessageW(state.host_hwnd, wubi::win::WM_APP_TIP_ACTIVE, cm ? 1 : 0, caps_lock ? 1 : 0);
+        }
+        wubi::ipc::Response r;
+        r.ok = true;
+        r.chinese_mode = cm;
+        r.caps_lock = caps_lock;
         return r;
     }
     case MsgType::TipDeactivated: {
@@ -130,6 +141,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
         return r;
     }
     case MsgType::ToggleMode: {
+        const bool caps_lock = (req.modifiers & 8u) != 0;
         wubi::KeyAction act;
         {
             std::lock_guard<std::mutex> lk(state.mutex);
@@ -142,7 +154,8 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
             state.last_action = act;
             post_candidate_update(state, act);
             if (state.host_hwnd) {
-                PostMessageW(state.host_hwnd, wubi::win::WM_APP_SYNC_MODE, act.chinese_mode ? 1 : 0, 0);
+                PostMessageW(state.host_hwnd, wubi::win::WM_APP_SYNC_MODE,
+                             act.chinese_mode ? 1 : 0, caps_lock ? 1 : 0);
             }
         }
         return action_to_response(act);
@@ -151,6 +164,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
         const bool shift = (req.modifiers & 1u) != 0;
         const bool ctrl = (req.modifiers & 2u) != 0;
         const bool alt = (req.modifiers & 4u) != 0;
+        const bool caps_lock = (req.modifiers & 8u) != 0;
         wubi::KeyAction act;
         {
             std::lock_guard<std::mutex> lk(state.mutex);
@@ -159,10 +173,14 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
                 state.caret_y = req.caret_y;
                 state.caret_h = req.caret_h > 0 ? req.caret_h : 22;
             }
-            act = state.engine->handle_key(req.vk, req.ascii, shift, ctrl, alt);
+            act = state.engine->handle_key(req.vk, req.ascii, shift, ctrl, alt, caps_lock);
             state.last_action = act;
             if (act.consumed) {
                 post_candidate_update(state, act);
+            }
+            if (state.host_hwnd) {
+                PostMessageW(state.host_hwnd, wubi::win::WM_APP_SYNC_MODE,
+                             act.chinese_mode ? 1 : 0, caps_lock ? 1 : 0);
             }
         }
         return action_to_response(act);

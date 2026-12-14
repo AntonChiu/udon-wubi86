@@ -88,7 +88,12 @@ def main() -> None:
     rc_dir = os.path.dirname(os.path.abspath(args.out_rc))
     os.makedirs(rc_dir, exist_ok=True)
     rel_bin = os.path.relpath(args.out_bin, rc_dir).replace("\\", "/")
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ico_path = os.path.join(root_dir, "assets", "udon.ico")
+    rel_ico = os.path.relpath(ico_path, rc_dir).replace("\\", "/")
     with open(args.out_rc, "w", encoding="utf-8", newline="\n") as rc:
+        if os.path.exists(ico_path):
+            rc.write(f'100 ICON "{rel_ico}"\n')
         rc.write(f'101 RCDATA "{rel_bin}"\n')
 
     ratio = (len(compressed) * 100.0) / max(1, len(raw_bytes))

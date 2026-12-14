@@ -82,7 +82,7 @@ private:
     void toggle_mode_from_ui();
     void load_ui_prefs();
     void save_ui_prefs() const;
-    void sync_mode_controls(bool chinese_mode);
+    void sync_mode_controls(bool chinese_mode, bool caps_lock = false);
 
     HINSTANCE hinst_ = nullptr;
     const BinaryDict& dict_;

@@ -59,7 +59,7 @@ class WubiEngine {
 public:
     WubiEngine(const BinaryDict& dict, UserDict& user_dict, EngineConfig config = {});
 
-    KeyAction handle_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt);
+    KeyAction handle_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock = false);
     KeyAction toggle_mode();
     KeyAction reset_composition(bool commit_raw = false);
     void refresh_candidates();
@@ -71,7 +71,7 @@ public:
     void set_config(const EngineConfig& cfg);
 
     // Helper for TSF OnTestKeyDown: checks without mutating state
-    bool should_eat_key(uint32_t vk, char ascii, bool ctrl, bool alt) const noexcept;
+    bool should_eat_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock = false) const noexcept;
 
 private:
     void query_candidates();

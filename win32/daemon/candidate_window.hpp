@@ -59,6 +59,8 @@ private:
     int win_w_ = 280;
     int win_h_ = 76;
     float dpi_scale_ = 1.0f;
+    bool light_theme_ = true;
+    bool acrylic_ok_ = false;
 };
 
 } // namespace wubi::win

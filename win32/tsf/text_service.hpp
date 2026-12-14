@@ -67,7 +67,7 @@ private:
     void uninit_key_event_sink();
 
     char translate_vk_ascii(WPARAM vk, LPARAM lParam) const;
-    bool predict_eat_key(WPARAM vk, char ascii, bool ctrl, bool alt) const;
+    bool predict_eat_key(WPARAM vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock) const;
 
     std::atomic<long> ref_count_{1};
     ITfThreadMgr* thread_mgr_ = nullptr;
