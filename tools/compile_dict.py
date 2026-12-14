@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Compile Rime wubi86.dict.yaml into a zero-copy O(1) 25-base binary dictionary (.wbdic)."""
+
+from __future__ import annotations
+
+import os
+import re
+import struct
+import sys
+from collections import defaultdict
+
+MAGIC = b"WBDIC86\x00"
+VERSION = 1
+SLOT_OFFSETS = (0, 0, 25, 650, 16275)
+TOTAL_SLOTS = 406900  # 25 + 625 + 15625 + 390625
+VALID_CODE_RE = re.compile(r"^[a-y]{1,4}$")
+UINT32_MAX = 0xFFFFFFFF
+
+
+def code_to_slot(code: str) -> int:
+    length = len(code)
+    val = 0
+    for ch in code:
+        val = val * 25 + (ord(ch) - ord("a"))
+    return SLOT_OFFSETS[length] + val
+
+
+def align8(value: int) -> int:
+    return (value + 7) & ~7
+
+
+def first2(stem: str) -> str:
+    if len(stem) >= 2:
+        return stem[:2]
+    return stem[0] * 2
+
+
+def encode_phrase_from_stems(phrase: str, stems_map: dict[int, str]) -> str | None:
+    cps = [ord(c) for c in phrase if not c.isspace()]
+    if not cps:
+        return None
+    char_stems: list[str] = []
+    for cp in cps:
+        s = stems_map.get(cp)
+        if not s:
+            return None
+        char_stems.append(s)
+    n = len(char_stems)
+    if n == 1:
+        return char_stems[0]
+    if n == 2:
+        return first2(char_stems[0]) + first2(char_stems[1])
+    if n == 3:
+        return char_stems[0][0] + char_stems[1][0] + first2(char_stems[2])
+    return char_stems[0][0] + char_stems[1][0] + char_stems[2][0] + char_stems[-1][0]
+
+
+def parse_dict(yaml_path: str):
+    # slot -> { text -> (max_weight, is_single_char) }
+    slot_buckets: dict[int, dict[str, tuple[int, bool]]] = defaultdict(dict)
+    # codepoint -> list of (code, weight)
+    char_codes: dict[int, list[tuple[str, int]]] = defaultdict(list)
+    explicit_stems: dict[int, str] = {}
+
+    in_body = False
+    with open(yaml_path, "r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.rstrip("\r\n")
+            if not in_body:
+                if line == "...":
+                    in_body = True
+                continue
+            if not line or line.startswith("#"):
+                continue
+
+            parts = line.split("\t")
+            if len(parts) < 2:
+                continue
+
+            text = parts[0]
+            code = parts[1].strip().lower()
+            if not text or not VALID_CODE_RE.match(code):
+                continue
+
+            weight = 0
+            if len(parts) >= 3 and parts[2].strip():
+                try:
+                    weight = max(0, min(UINT32_MAX, int(parts[2].strip())))
+                except ValueError:
+                    weight = 0
+
+            is_single = len(text) == 1
+            slot = code_to_slot(code)
+            bucket = slot_buckets[slot]
+            prev = bucket.get(text)
+            if prev is None or weight > prev[0]:
+                bucket[text] = (weight, is_single)
+
+            if is_single:
+                cp = ord(text)
+                char_codes[cp].append((code, weight))
+                if len(parts) >= 4 and parts[3].strip():
+                    stem = parts[3].strip().lower()
+                    if VALID_CODE_RE.match(stem):
+                        explicit_stems[cp] = stem
+
+    # Resolve final stem for every single character
+    stems_map: dict[int, str] = {}
+    for cp, entries in char_codes.items():
+        # Pick longest valid code, tie-breaking by highest weight
+        best_code, _ = max(entries, key=lambda item: (len(item[0]), item[1]))
+        exp = explicit_stems.get(cp)
+        if exp and (not best_code.startswith(exp) or len(best_code) < len(exp)):
+            stems_map[cp] = exp
+        else:
+            stems_map[cp] = best_code
+
+    return slot_buckets, stems_map
+
+
+def compile_wbdic(yaml_path: str, out_path: str) -> None:
+    slot_buckets, stems_map = parse_dict(yaml_path)
+
+    # Deduplicated UTF-8 string pool
+    string_pool = bytearray()
+    string_cache: dict[str, tuple[int, int]] = {}
+
+    def intern_str(s: str) -> tuple[int, int]:
+        cached = string_cache.get(s)
+        if cached is not None:
+            return cached
+        raw = s.encode("utf-8")
+        offset = len(string_pool)
+        string_pool.extend(raw)
+        entry = (offset, len(raw))
+        string_cache[s] = entry
+        return entry
+
+    slots_data = bytearray(TOTAL_SLOTS * 8)
+    candidates_list: list[tuple[int, int, int, int]] = []
+
+    populated_slots = 0
+    for slot_idx, bucket in slot_buckets.items():
+        if not bucket:
+            continue
+        populated_slots += 1
+        # Sort by weight descending, then single char first, then text
+        sorted_items = sorted(
+            bucket.items(),
+            key=lambda kv: (-kv[1][0], 0 if kv[1][1] else 1, kv[0]),
+        )
+        entry_offset = len(candidates_list)
+        entry_count = len(sorted_items)
+        struct.pack_into("<II", slots_data, slot_idx * 8, entry_offset, entry_count)
+
+        for text, (weight, is_single) in sorted_items:
+            str_off, str_len = intern_str(text)
+            if str_len > 0xFFFF:
+                raise ValueError(f"Text too long: {text!r}")
+            flags = 1 if is_single else 0
+            candidates_list.append((str_off, str_len, flags, weight))
+
+    sorted_stems = sorted(stems_map.items(), key=lambda kv: kv[0])
+
+    header_size = 72
+    slots_offset = align8(header_size)
+    candidates_offset = align8(slots_offset + len(slots_data))
+    stems_offset = align8(candidates_offset + len(candidates_list) * 12)
+    string_pool_offset = align8(stems_offset + len(sorted_stems) * 8)
+
+    header = struct.pack(
+        "<8sIIIII4xQQQQQ",
+        MAGIC,
+        VERSION,
+        TOTAL_SLOTS,
+        len(candidates_list),
+        len(sorted_stems),
+        len(string_pool),
+        slots_offset,
+        candidates_offset,
+        stems_offset,
+        string_pool_offset,
+        0,
+    )
+    assert len(header) == header_size
+
+    candidates_buf = bytearray(len(candidates_list) * 12)
+    for i, (str_off, str_len, flags, weight) in enumerate(candidates_list):
+        struct.pack_into("<IHHI", candidates_buf, i * 12, str_off, str_len, flags, weight)
+
+    stems_buf = bytearray(len(sorted_stems) * 8)
+    for i, (cp, stem) in enumerate(sorted_stems):
+        stem_bytes = stem.encode("ascii")[:4].ljust(4, b"\x00")
+        struct.pack_into("<I4s", stems_buf, i * 8, cp, stem_bytes)
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "wb") as out:
+        out.write(header)
+        out.write(b"\x00" * (slots_offset - len(header)))
+        out.write(slots_data)
+        out.write(b"\x00" * (candidates_offset - (slots_offset + len(slots_data))))
+        out.write(candidates_buf)
+        out.write(b"\x00" * (stems_offset - (candidates_offset + len(candidates_buf))))
+        out.write(stems_buf)
+        out.write(b"\x00" * (string_pool_offset - (stems_offset + len(stems_buf))))
+        out.write(string_pool)
+
+    file_size = os.path.getsize(out_path)
+    print(f"Compiled {out_path} ({file_size / (1024 * 1024):.2f} MB)")
+    print(f"  Populated slots : {populated_slots} / {TOTAL_SLOTS}")
+    print(f"  Candidates      : {len(candidates_list)}")
+    print(f"  Character stems : {len(sorted_stems)}")
+    print(f"  String pool     : {len(string_pool)} bytes")
+
+    # Self-checks
+    checks = {
+        "愿力": "drlt",
+        "淘天集团": "igwl",
+        "中国": "khlg",
+        "计算机": "ytsm",
+    }
+    for phrase, expected in checks.items():
+        got = encode_phrase_from_stems(phrase, stems_map)
+        print(f"  Self-check '{phrase}' -> {got} (expected {expected})")
+        if got != expected:
+            raise RuntimeError(f"Self-check failed for {phrase}: got {got}, expected {expected}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        print("Usage: compile_dict.py <wubi86.dict.yaml> <wubi86.wbdic>")
+        sys.exit(1)
+    compile_wbdic(sys.argv[1], sys.argv[2])

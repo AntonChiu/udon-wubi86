@@ -1,0 +1,12 @@
+build/
+dist/
+out/
+.vs/
+data/*.wbdic
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.old
+*.log

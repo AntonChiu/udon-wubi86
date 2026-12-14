@@ -1,0 +1,96 @@
+#pragma once
+
+#include "wubi/dict_format.hpp"
+#include "wubi/user_dict.hpp"
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace wubi {
+
+struct Candidate {
+    std::string text;
+    std::string code_hint;
+    bool is_user_phrase = false;
+    uint32_t weight = 0;
+};
+
+struct KeyAction {
+    bool consumed = false;
+    std::string commit_text;
+    std::string preedit;
+    std::vector<Candidate> page_candidates;
+    size_t page_index = 0;
+    size_t total_pages = 0;
+    size_t total_candidates = 0;
+    size_t highlight_index = 0;
+    bool chinese_mode = true;
+    std::string status_toast;
+};
+
+struct EngineConfig {
+    size_t page_size = 5;
+    bool auto_commit_unique_at_4 = true;
+    bool auto_commit_on_5th_key = true;
+    bool enable_prefix_completion = true;
+    size_t prefix_completion_min_len = 1;
+};
+
+// Cross-platform virtual key constants matching Windows VK_* values
+enum class KeyCode : uint32_t {
+    Backspace = 0x08,
+    Return = 0x0D,
+    Shift = 0x10,
+    Control = 0x11,
+    Menu = 0x12,
+    Escape = 0x1B,
+    Space = 0x20,
+    PageUp = 0x21,
+    PageDown = 0x22,
+    Left = 0x25,
+    Up = 0x26,
+    Right = 0x27,
+    Down = 0x28,
+};
+
+class WubiEngine {
+public:
+    WubiEngine(const BinaryDict& dict, UserDict& user_dict, EngineConfig config = {});
+
+    KeyAction handle_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt);
+    KeyAction toggle_mode();
+    KeyAction reset_composition(bool commit_raw = false);
+    void refresh_candidates();
+
+    bool is_chinese_mode() const noexcept { return chinese_mode_; }
+    bool has_composition() const noexcept { return !buffer_.empty(); }
+    const std::string& preedit() const noexcept { return buffer_; }
+    const EngineConfig& config() const noexcept { return config_; }
+    void set_config(const EngineConfig& cfg);
+
+    // Helper for TSF OnTestKeyDown: checks without mutating state
+    bool should_eat_key(uint32_t vk, char ascii, bool ctrl, bool alt) const noexcept;
+
+private:
+    void query_candidates();
+    KeyAction build_action(bool consumed, std::string commit_text = {}, std::string toast = {}) const;
+    std::string map_punctuation(char ascii);
+    std::string commit_selected_or_clear();
+
+    const BinaryDict& dict_;
+    UserDict& user_dict_;
+    EngineConfig config_;
+
+    bool chinese_mode_ = true;
+    bool double_quote_open_ = false;
+    bool single_quote_open_ = false;
+
+    std::string buffer_;
+    std::vector<Candidate> candidates_;
+    size_t highlight_index_ = 0;
+    size_t page_index_ = 0;
+};
+
+} // namespace wubi

@@ -1,0 +1,15 @@
+#pragma once
+
+#include <guiddef.h>
+
+namespace wubi::tsf {
+
+// {9B43B8D1-4D87-4F26-9B83-7745C2E2B860}
+static const CLSID CLSID_MoYunWubi86TextService = {
+    0x9b43b8d1, 0x4d87, 0x4f26, {0x9b, 0x83, 0x77, 0x45, 0xc2, 0xe2, 0xb8, 0x60}};
+
+// {A6F9E11C-63B9-4A18-8E5D-332A1C78F186}
+static const GUID GUID_MoYunWubi86Profile = {
+    0xa6f9e11c, 0x63b9, 0x4a18, {0x8e, 0x5d, 0x33, 0x2a, 0x1c, 0x78, 0xf1, 0x86}};
+
+} // namespace wubi::tsf
