@@ -1,0 +1,74 @@
+name: Release MoYun Wubi86
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (without leading v)"
+        required: false
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_name }}".StartsWith("v")) {
+            $v = "${{ github.ref_name }}".Substring(1)
+          } elseif ("${{ inputs.version }}") {
+            $v = "${{ inputs.version }}"
+          } else {
+            $v = "1.0.0"
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "Resolved version: $v"
+
+      - name: Build dict, core, daemon, TSF DLLs & single-EXE Setup
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Version "${{ steps.ver.outputs.version }}"
+
+      - name: Run unit tests & smoke checks
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          .\dist\core_tests.exe .\dist\data\wubi86.wbdic
+          .\dist\Wubi86Daemon.exe --headless-smoke-test
+          & ".\dist\MoYunWubi86-Setup-v$v.exe" --verify-payload
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $stage = "$env:TEMP\MoYunWubi86-Portable-v$v"
+          Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$stage\data" | Out-Null
+          Copy-Item dist\Wubi86Daemon.exe, dist\Wubi86TSF_x64.dll, dist\Wubi86TSF_x86.dll, dist\install.ps1, dist\uninstall.ps1, dist\install_tsf.bat, dist\uninstall_tsf.bat $stage
+          Copy-Item dist\data\wubi86.wbdic "$stage\data\wubi86.wbdic"
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\MoYunWubi86-Portable-v$v.zip" -Force
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/MoYunWubi86-Setup-v${{ steps.ver.outputs.version }}.exe
+            dist/MoYunWubi86-Portable-v${{ steps.ver.outputs.version }}.zip

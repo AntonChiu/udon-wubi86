@@ -77,7 +77,21 @@ int main(int argc, char** argv) {
 
         auto r5 = wubi::encode_phrase_86(dict, "五笔输入法");
         CHECK(r5.ok && r5.code == "gtli");
-        std::cout << "[PASS] Auto-encoding (愿力->drlt, 淘天集团->igwl, 中国->khlg, 计算机->ytsm)\n";
+
+        auto r6 = wubi::encode_phrase_86(dict, "状态栏");
+        CHECK(r6.ok && r6.code == "udsu");
+
+        // Verify built-in enriched default dictionary contains 状态栏 under udsu without UserDict
+        const auto udsu_entries = dict.lookup_exact("udsu");
+        bool has_zhuangtailan = false;
+        for (const auto& e : udsu_entries) {
+            if (dict.get_text(e) == "状态栏") {
+                has_zhuangtailan = true;
+                break;
+            }
+        }
+        CHECK(has_zhuangtailan);
+        std::cout << "[PASS] Auto-encoding & enriched default dict (愿力->drlt, 淘天集团->igwl, 状态栏->udsu)\n";
     }
 
     // 2. Custom phrase workflow + WubiEngine state machine

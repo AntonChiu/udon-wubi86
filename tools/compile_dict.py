@@ -118,8 +118,71 @@ def parse_dict(yaml_path: str):
     return slot_buckets, stems_map
 
 
-def compile_wbdic(yaml_path: str, out_path: str) -> None:
+def merge_extra_dir(
+    extra_dir: str,
+    slot_buckets: dict[int, dict[str, tuple[int, bool]]],
+    stems_map: dict[int, str],
+) -> int:
+    if not extra_dir or not os.path.isdir(extra_dir):
+        return 0
+
+    added = 0
+    files = sorted(
+        f for f in os.listdir(extra_dir)
+        if f.endswith(".yaml") or f.endswith(".txt")
+    )
+    for fname in files:
+        fpath = os.path.join(extra_dir, fname)
+        is_yaml = fname.endswith(".yaml")
+        in_body = not is_yaml
+        with open(fpath, "r", encoding="utf-8-sig") as f:
+            for raw in f:
+                line = raw.rstrip("\r\n")
+                if not in_body:
+                    if line == "...":
+                        in_body = True
+                    continue
+                if not line or line.startswith("#"):
+                    continue
+
+                parts = line.split("\t")
+                text = parts[0].strip()
+                # Never inject single-character entries so 1/2/3-code JianMa stays intact
+                if len(text) < 2:
+                    continue
+
+                code = ""
+                raw_weight = 100
+                if len(parts) >= 2 and VALID_CODE_RE.match(parts[1].strip().lower()):
+                    code = parts[1].strip().lower()
+                    if len(parts) >= 3 and parts[2].strip().isdigit():
+                        raw_weight = int(parts[2].strip())
+                else:
+                    code = encode_phrase_from_stems(text, stems_map) or ""
+                    if len(parts) >= 2 and parts[1].strip().isdigit():
+                        raw_weight = int(parts[1].strip())
+
+                # Only insert multi-char extra phrases into 4-code slots
+                if len(code) != 4 or not VALID_CODE_RE.match(code):
+                    continue
+
+                # Conservative weight scaling (50k..3M) so extra phrases rank naturally
+                scaled_weight = max(50_000, min(3_000_000, raw_weight * 500))
+                slot = code_to_slot(code)
+                bucket = slot_buckets[slot]
+                if text not in bucket:
+                    bucket[text] = (scaled_weight, False)
+                    added += 1
+    return added
+
+
+def compile_wbdic(yaml_path: str, out_path: str, extra_dir: str | None = None) -> None:
     slot_buckets, stems_map = parse_dict(yaml_path)
+    if extra_dir is None:
+        candidate_extra = os.path.join(os.path.dirname(os.path.abspath(yaml_path)), "extra")
+        if os.path.isdir(candidate_extra):
+            extra_dir = candidate_extra
+    extra_added = merge_extra_dir(extra_dir or "", slot_buckets, stems_map)
 
     # Deduplicated UTF-8 string pool
     string_pool = bytearray()
@@ -208,7 +271,7 @@ def compile_wbdic(yaml_path: str, out_path: str) -> None:
     file_size = os.path.getsize(out_path)
     print(f"Compiled {out_path} ({file_size / (1024 * 1024):.2f} MB)")
     print(f"  Populated slots : {populated_slots} / {TOTAL_SLOTS}")
-    print(f"  Candidates      : {len(candidates_list)}")
+    print(f"  Candidates      : {len(candidates_list)} (+{extra_added} from extra vocab)")
     print(f"  Character stems : {len(sorted_stems)}")
     print(f"  String pool     : {len(string_pool)} bytes")
 
@@ -218,6 +281,7 @@ def compile_wbdic(yaml_path: str, out_path: str) -> None:
         "淘天集团": "igwl",
         "中国": "khlg",
         "计算机": "ytsm",
+        "状态栏": "udsu",
     }
     for phrase, expected in checks.items():
         got = encode_phrase_from_stems(phrase, stems_map)
@@ -225,9 +289,18 @@ def compile_wbdic(yaml_path: str, out_path: str) -> None:
         if got != expected:
             raise RuntimeError(f"Self-check failed for {phrase}: got {got}, expected {expected}")
 
+    # Verify 状态栏 is present in slot udsu
+    zhuangtai_slot = code_to_slot("udsu")
+    if "状态栏" not in slot_buckets.get(zhuangtai_slot, {}):
+        raise RuntimeError("Missing '状态栏' in slot 'udsu'")
+
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        print("Usage: compile_dict.py <wubi86.dict.yaml> <wubi86.wbdic>")
-        sys.exit(1)
-    compile_wbdic(sys.argv[1], sys.argv[2])
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("yaml_path")
+    parser.add_argument("out_path")
+    parser.add_argument("--extra-dir", default=None)
+    args = parser.parse_args()
+    compile_wbdic(args.yaml_path, args.out_path, args.extra_dir)

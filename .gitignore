@@ -10,3 +10,5 @@ data/*.wbdic
 *.lib
 *.old
 *.log
+__pycache__/
+*.pyc
