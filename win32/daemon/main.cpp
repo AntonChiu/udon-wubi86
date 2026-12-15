@@ -520,6 +520,27 @@ int run_headless_smoke_test() {
         check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::FocusLost}, resp));
     }
 
+    // Verify inline emoji association via IPC (ajj -> 草 + 🌿)
+    {
+        for (char ch : std::string_view("ajj")) {
+            wubi::ipc::Request kr;
+            kr.type = wubi::ipc::MsgType::KeyEvent;
+            kr.vk = static_cast<uint32_t>(ch - 'a' + 'A');
+            kr.ascii = ch;
+            check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed);
+        }
+        bool has_herb = false;
+        for (const auto& c : resp.candidates) {
+            if (c.text == "🌿") {
+                has_herb = true;
+                break;
+            }
+        }
+        check_resp(resp.preedit == "ajj" && !resp.candidates.empty() &&
+                   resp.candidates[0].text == "草" && has_herb);
+        check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::FocusLost}, resp));
+    }
+
     // Verify SharedModeWriter / SharedModeReader synchronization (full snapshot + graceful close/reopen)
     {
         constexpr wchar_t kSmokeSharedMode[] = L"Local\\UdonWubi86_SmokeTest_ModeState";

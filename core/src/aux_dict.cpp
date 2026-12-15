@@ -41,12 +41,12 @@ bool is_lower_alpha(std::string_view s) noexcept {
     return true;
 }
 
-bool decode_first_utf8_cp(std::string_view utf8, char32_t& out_cp) noexcept {
-    if (utf8.empty()) {
+bool decode_utf8_cp_at(std::string_view utf8, size_t& pos, char32_t& out_cp) noexcept {
+    if (pos >= utf8.size()) {
         return false;
     }
-    const size_t n = utf8.size();
-    const unsigned char b0 = static_cast<unsigned char>(utf8[0]);
+    const size_t n = utf8.size() - pos;
+    const unsigned char b0 = static_cast<unsigned char>(utf8[pos]);
     char32_t cp = 0;
     size_t extra = 0;
     if (b0 < 0x80u) {
@@ -68,7 +68,7 @@ bool decode_first_utf8_cp(std::string_view utf8, char32_t& out_cp) noexcept {
         return false;
     }
     for (size_t j = 1; j <= extra; ++j) {
-        const unsigned char bx = static_cast<unsigned char>(utf8[j]);
+        const unsigned char bx = static_cast<unsigned char>(utf8[pos + j]);
         if ((bx & 0xC0u) != 0x80u) {
             return false;
         }
@@ -77,8 +77,31 @@ bool decode_first_utf8_cp(std::string_view utf8, char32_t& out_cp) noexcept {
     if (cp > 0x10FFFFu || (cp >= 0xD800u && cp <= 0xDFFFu)) {
         return false;
     }
+    pos += 1 + extra;
     out_cp = cp;
     return true;
+}
+
+bool decode_first_utf8_cp(std::string_view utf8, char32_t& out_cp) noexcept {
+    size_t pos = 0;
+    return decode_utf8_cp_at(utf8, pos, out_cp);
+}
+
+bool is_multichar_cjk_label(std::string_view s) noexcept {
+    size_t pos = 0;
+    size_t cp_count = 0;
+    bool has_cjk = false;
+    while (pos < s.size()) {
+        char32_t cp = 0;
+        if (!decode_utf8_cp_at(s, pos, cp)) {
+            return false;
+        }
+        ++cp_count;
+        if (cp >= 0x4E00u && cp <= 0x9FFFu) {
+            has_cjk = true;
+        }
+    }
+    return cp_count >= 2 && has_cjk;
 }
 
 std::string build_wubi_hint(std::string_view utf8_char, const BinaryDict& dict) {
@@ -206,6 +229,7 @@ bool AuxDict::load_pinyin(const std::filesystem::path& path, std::string* error)
 bool AuxDict::load_emoji(const std::filesystem::path& path, std::string* error) {
     emoji_entries_.clear();
     emoji_categories_.clear();
+    word_emoji_index_.clear();
 
     std::string content;
     if (!read_file_utf8(path, content, error, "Emoji 词库")) {
@@ -251,7 +275,13 @@ bool AuxDict::load_emoji(const std::filesystem::path& path, std::string* error) 
 
         std::string emoji = trim_ascii_ws(std::string_view(line).substr(0, tab1));
         std::string label = trim_ascii_ws(std::string_view(line).substr(tab1 + 1, tab2 - tab1 - 1));
-        std::string_view kw_csv = std::string_view(line).substr(tab2 + 1);
+        const size_t tab3 = line.find('\t', tab2 + 1);
+        std::string_view kw_csv = (tab3 == std::string::npos)
+                                      ? std::string_view(line).substr(tab2 + 1)
+                                      : std::string_view(line).substr(tab2 + 1, tab3 - tab2 - 1);
+        std::string_view trigger_csv = (tab3 == std::string::npos)
+                                           ? std::string_view{}
+                                           : std::string_view(line).substr(tab3 + 1);
         if (emoji.empty()) {
             continue;
         }
@@ -280,7 +310,44 @@ bool AuxDict::load_emoji(const std::filesystem::path& path, std::string* error) 
             pos = comma + 1;
         }
 
+        if (!trigger_csv.empty()) {
+            size_t tpos = 0;
+            while (tpos <= trigger_csv.size()) {
+                const size_t comma = trigger_csv.find(',', tpos);
+                const size_t len = (comma == std::string_view::npos) ? (trigger_csv.size() - tpos) : (comma - tpos);
+                std::string trig = trim_ascii_ws(trigger_csv.substr(tpos, len));
+                if (!trig.empty()) {
+                    entry.triggers.push_back(std::move(trig));
+                }
+                if (comma == std::string_view::npos) {
+                    break;
+                }
+                tpos = comma + 1;
+            }
+        }
+
         emoji_entries_.push_back(std::move(entry));
+    }
+
+    auto append_word_idx = [&](const std::string& word, size_t idx) {
+        auto& list = word_emoji_index_[word];
+        if (std::find(list.begin(), list.end(), idx) == list.end()) {
+            list.push_back(idx);
+        }
+    };
+
+    // Pass 1 (highest priority): explicit triggers from optional 4th column
+    for (size_t i = 0; i < emoji_entries_.size(); ++i) {
+        for (const auto& trig : emoji_entries_[i].triggers) {
+            append_word_idx(trig, i);
+        }
+    }
+
+    // Pass 2 (fallback): auto-indexed multi-character Chinese labels
+    for (size_t i = 0; i < emoji_entries_.size(); ++i) {
+        if (is_multichar_cjk_label(emoji_entries_[i].label)) {
+            append_word_idx(emoji_entries_[i].label, i);
+        }
     }
 
     return true;
@@ -454,6 +521,27 @@ std::vector<AuxHit> AuxDict::lookup_emoji_by_category(size_t cat_idx, size_t max
                 break;
             }
         }
+    }
+    return out;
+}
+
+std::vector<AuxHit> AuxDict::lookup_emoji_for_word(std::string_view word, size_t max_results) const {
+    std::vector<AuxHit> out;
+    if (max_results == 0 || word.empty() || word_emoji_index_.empty()) {
+        return out;
+    }
+    const auto it = word_emoji_index_.find(word);
+    if (it == word_emoji_index_.end()) {
+        return out;
+    }
+    const auto& indices = it->second;
+    const size_t count = std::min(max_results, indices.size());
+    out.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        const size_t entry_idx = indices[i];
+        const auto& entry = emoji_entries_[entry_idx];
+        const uint32_t weight = (entry_idx < 50000u) ? static_cast<uint32_t>(50000u - entry_idx) : 1u;
+        out.push_back(AuxHit{entry.emoji, entry.label, weight});
     }
     return out;
 }

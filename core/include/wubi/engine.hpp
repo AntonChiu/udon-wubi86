@@ -16,6 +16,7 @@ struct Candidate {
     std::string code_hint;
     bool is_user_phrase = false;
     uint32_t weight = 0;
+    bool is_emoji_assoc = false;
 };
 
 struct KeyAction {
@@ -44,6 +45,7 @@ struct EngineConfig {
     bool smart_number_punctuation = true;
     bool enable_z_pinyin = true;
     bool enable_emoji = true;
+    bool enable_emoji_association = true;
 };
 
 bool is_chinese_punct_trigger(char ascii) noexcept;

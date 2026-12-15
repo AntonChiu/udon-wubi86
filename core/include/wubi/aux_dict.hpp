@@ -4,12 +4,23 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
 namespace wubi {
+
+struct TransparentStringHash {
+    using is_transparent = void;
+    size_t operator()(std::string_view sv) const noexcept {
+        return std::hash<std::string_view>{}(sv);
+    }
+    size_t operator()(const std::string& s) const noexcept {
+        return std::hash<std::string_view>{}(s);
+    }
+};
 
 struct AuxHit {
     std::string text;
@@ -37,6 +48,10 @@ public:
     const std::vector<std::string>& emoji_categories() const noexcept { return emoji_categories_; }
     std::vector<AuxHit> lookup_emoji_by_category(size_t cat_idx, size_t max_results = 200) const;
 
+    // Lookup associated emojis for an exact Chinese word/character (e.g. "笑死" -> 😂, 🤣; "草" -> 🌿).
+    // Explicit triggers (4th column in emoji.txt) take priority over auto-indexed multi-char Chinese labels.
+    std::vector<AuxHit> lookup_emoji_for_word(std::string_view word, size_t max_results = 2) const;
+
 private:
     struct PinyinEntry {
         std::string pinyin;
@@ -46,12 +61,14 @@ private:
         std::string emoji;
         std::string label;
         std::vector<std::string> keywords;
+        std::vector<std::string> triggers;
         size_t category = 0;
     };
     std::vector<PinyinEntry> pinyin_entries_;
     std::unordered_map<std::string, size_t> pinyin_index_;
     std::vector<EmojiEntry> emoji_entries_;
     std::vector<std::string> emoji_categories_;
+    std::unordered_map<std::string, std::vector<size_t>, TransparentStringHash, std::equal_to<>> word_emoji_index_;
 };
 
 } // namespace wubi

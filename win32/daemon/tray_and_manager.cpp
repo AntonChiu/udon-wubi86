@@ -80,6 +80,7 @@ enum ControlIds {
     ID_MGR_BTN_SYNC_OPEN_DIR = 4045,
     ID_MGR_SYNC_NOTE = 4046,
     ID_MGR_SETTINGS_SUBTITLE = 4047,
+    ID_MGR_CHK_EMOJI_ASSOC = 4048,
 
     ID_QA_PHRASE = 5001,
     ID_QA_CUSTOM = 5002,
@@ -432,6 +433,7 @@ void TrayAndManager::load_ui_prefs() {
     engine_cfg_.smart_number_punctuation = GetPrivateProfileIntW(L"Engine", L"SmartNumPunct", 1, ini.c_str()) != 0;
     engine_cfg_.enable_z_pinyin = GetPrivateProfileIntW(L"Engine", L"EnableZPinyin", 1, ini.c_str()) != 0;
     engine_cfg_.enable_emoji = GetPrivateProfileIntW(L"Engine", L"EnableEmoji", 1, ini.c_str()) != 0;
+    engine_cfg_.enable_emoji_association = GetPrivateProfileIntW(L"Engine", L"EnableEmojiAssoc", 1, ini.c_str()) != 0;
 }
 
 void TrayAndManager::save_ui_prefs() const {
@@ -458,6 +460,8 @@ void TrayAndManager::save_ui_prefs() const {
         L"Engine", L"EnableZPinyin", engine_cfg_.enable_z_pinyin ? L"1" : L"0", ini.c_str());
     WritePrivateProfileStringW(
         L"Engine", L"EnableEmoji", engine_cfg_.enable_emoji ? L"1" : L"0", ini.c_str());
+    WritePrivateProfileStringW(
+        L"Engine", L"EnableEmojiAssoc", engine_cfg_.enable_emoji_association ? L"1" : L"0", ini.c_str());
 }
 
 void TrayAndManager::set_tray_visible(bool visible) {
@@ -684,7 +688,7 @@ void TrayAndManager::refresh_theme_resources() {
         const wchar_t* chk_theme = light_theme_ ? nullptr : L"";
         for (HWND chk : {mgr_chk_statusbar_, mgr_chk_tray_, mgr_chk_auto4_, mgr_chk_auto5_,
                          mgr_chk_prefix_, mgr_chk_ch_punct_, mgr_chk_num_punct_,
-                         mgr_chk_z_pinyin_, mgr_chk_emoji_, mgr_chk_fullscreen_hide_}) {
+                         mgr_chk_z_pinyin_, mgr_chk_emoji_, mgr_chk_emoji_assoc_, mgr_chk_fullscreen_hide_}) {
             if (chk) {
                 SetWindowTheme(chk, chk_theme, chk_theme);
             }
@@ -1253,7 +1257,8 @@ void TrayAndManager::create_manager_window() {
     mgr_chk_num_punct_ = make_chk(ID_MGR_CHK_NUM_PUNCT, L"数字后输入 . 和 : 自动半角", 40, 360, 410, 24, &tab1_ctrls_);
     mgr_chk_z_pinyin_ = make_chk(ID_MGR_CHK_Z_PINYIN, L"启用 z 键临时拼音反查五笔编码", 40, 402, 410, 24, &tab1_ctrls_);
     mgr_chk_emoji_ = make_chk(ID_MGR_CHK_EMOJI, L"启用 zv 关键词搜索 Emoji 表情", 40, 444, 410, 24, &tab1_ctrls_);
-    mgr_chk_fullscreen_hide_ = make_chk(ID_MGR_CHK_FULLSCREEN_HIDE, L"全屏应用时自动隐藏悬浮状态栏", 40, 486, 410, 24, &tab1_ctrls_);
+    mgr_chk_emoji_assoc_ = make_chk(ID_MGR_CHK_EMOJI_ASSOC, L"输入字词时候选栏联想关联 Emoji（如 笑死→😂）", 40, 486, 410, 24, &tab1_ctrls_);
+    mgr_chk_fullscreen_hide_ = make_chk(ID_MGR_CHK_FULLSCREEN_HIDE, L"全屏应用时自动隐藏悬浮状态栏", 40, 528, 410, 24, &tab1_ctrls_);
 
     // Card B: 个人词库路径与多机同步
     make_lbl(0, L"个人词库路径与多机同步", 520, 82, 280, 24, section_font_, 0, &tab1_ctrls_);
@@ -1582,6 +1587,7 @@ void TrayAndManager::sync_settings_controls() {
     set_chk(mgr_chk_num_punct_, engine_cfg_.smart_number_punctuation);
     set_chk(mgr_chk_z_pinyin_, engine_cfg_.enable_z_pinyin);
     set_chk(mgr_chk_emoji_, engine_cfg_.enable_emoji);
+    set_chk(mgr_chk_emoji_assoc_, engine_cfg_.enable_emoji_association);
     set_chk(mgr_chk_fullscreen_hide_, hide_statusbar_fullscreen_);
 }
 
@@ -1605,6 +1611,7 @@ void TrayAndManager::apply_engine_settings_from_ui() {
     engine_cfg_.smart_number_punctuation = get_chk(mgr_chk_num_punct_, engine_cfg_.smart_number_punctuation);
     engine_cfg_.enable_z_pinyin = get_chk(mgr_chk_z_pinyin_, engine_cfg_.enable_z_pinyin);
     engine_cfg_.enable_emoji = get_chk(mgr_chk_emoji_, engine_cfg_.enable_emoji);
+    engine_cfg_.enable_emoji_association = get_chk(mgr_chk_emoji_assoc_, engine_cfg_.enable_emoji_association);
     hide_statusbar_fullscreen_ = get_chk(mgr_chk_fullscreen_hide_, hide_statusbar_fullscreen_);
 
     bool cm = true;
@@ -1902,7 +1909,8 @@ LRESULT TrayAndManager::handle_manager_msg(HWND hwnd, UINT msg, WPARAM wp, LPARA
         }
         if (id == ID_MGR_CHK_AUTO4 || id == ID_MGR_CHK_AUTO5 || id == ID_MGR_CHK_PREFIX ||
             id == ID_MGR_CHK_CH_PUNCT || id == ID_MGR_CHK_NUM_PUNCT ||
-            id == ID_MGR_CHK_Z_PINYIN || id == ID_MGR_CHK_EMOJI || id == ID_MGR_CHK_FULLSCREEN_HIDE) {
+            id == ID_MGR_CHK_Z_PINYIN || id == ID_MGR_CHK_EMOJI ||
+            id == ID_MGR_CHK_EMOJI_ASSOC || id == ID_MGR_CHK_FULLSCREEN_HIDE) {
             apply_engine_settings_from_ui();
             return 0;
         }

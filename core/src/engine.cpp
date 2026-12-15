@@ -326,14 +326,20 @@ KeyAction WubiEngine::handle_key(uint32_t vk,
         buffer_.push_back(lower);
         query_candidates();
 
-        // Standard 86 Wubi: 4-code unique candidate auto-commits immediately
+        // Standard 86 Wubi: 4-code unique candidate auto-commits immediately (ignoring emoji associations)
         const bool is_wildcard = buffer_.find('z') != std::string::npos;
-        if (!is_wildcard && buffer_.size() == 4 && config_.auto_commit_unique_at_4 && candidates_.size() == 1) {
-            commit += candidates_[0].text;
-            buffer_.clear();
-            candidates_.clear();
-            highlight_index_ = 0;
-            page_index_ = 0;
+        if (!is_wildcard && buffer_.size() == 4 && config_.auto_commit_unique_at_4) {
+            const size_t text_count = static_cast<size_t>(std::count_if(
+                candidates_.begin(),
+                candidates_.end(),
+                [](const Candidate& c) { return !c.is_emoji_assoc; }));
+            if (text_count == 1 && !candidates_.empty() && !candidates_[0].is_emoji_assoc) {
+                commit += candidates_[0].text;
+                buffer_.clear();
+                candidates_.clear();
+                highlight_index_ = 0;
+                page_index_ = 0;
+            }
         }
         return build_action(true, std::move(commit));
     }
@@ -550,6 +556,27 @@ void WubiEngine::query_candidates() {
             std::string text(dict_.get_text(entry));
             if (seen.insert(text).second) {
                 candidates_.push_back(Candidate{std::move(text), "", false, entry.weight});
+            }
+        }
+    }
+
+    // 2.5. Inline Emoji associations for 2~4 code exact matches (after exact text, before ~ prefix completions)
+    const size_t exact_text_count = candidates_.size();
+    if (aux_dict_ && config_.enable_emoji_association && buffer_.size() >= 2 && exact_text_count > 0) {
+        constexpr size_t kMaxEmojiAssoc = 2;
+        const size_t scan_limit = std::min<size_t>(exact_text_count, 10);
+        size_t added_emojis = 0;
+        for (size_t i = 0; i < scan_limit && added_emojis < kMaxEmojiAssoc; ++i) {
+            const auto hits = aux_dict_->lookup_emoji_for_word(
+                candidates_[i].text, kMaxEmojiAssoc - added_emojis);
+            for (const auto& h : hits) {
+                if (seen.insert(h.text).second) {
+                    candidates_.push_back(Candidate{h.text, "", false, h.weight, true});
+                    ++added_emojis;
+                    if (added_emojis >= kMaxEmojiAssoc) {
+                        break;
+                    }
+                }
             }
         }
     }

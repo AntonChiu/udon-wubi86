@@ -168,6 +168,7 @@ private:
     HWND mgr_chk_num_punct_ = nullptr;
     HWND mgr_chk_z_pinyin_ = nullptr;
     HWND mgr_chk_emoji_ = nullptr;
+    HWND mgr_chk_emoji_assoc_ = nullptr;
     HWND mgr_chk_fullscreen_hide_ = nullptr;
     HWND mgr_edit_sync_path_ = nullptr;
     bool pg_shift_alone_ = false;

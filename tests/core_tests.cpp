@@ -437,7 +437,118 @@ int main(int argc, char** argv) {
         CHECK(!kaoz.page_candidates[0].code_hint.empty() && kaoz.page_candidates[0].code_hint.rfind("kao", 0) == 0);
         engine.reset_composition();
 
-        std::cout << "[PASS] AuxDict leading-z Pinyin reverse lookup, zv Emoji mode & non-leading wildcard\n";
+        // Inline word-to-emoji lookup & engine association tests
+        {
+            const auto e_xiaosi = aux_dict.lookup_emoji_for_word("笑死", 4);
+            CHECK(e_xiaosi.size() >= 2 && e_xiaosi[0].text == "😂" && e_xiaosi[1].text == "🤣");
+
+            const auto e_cao = aux_dict.lookup_emoji_for_word("草", 4);
+            CHECK(e_cao.size() == 1 && e_cao[0].text == "🌿");
+
+            const auto e_han = aux_dict.lookup_emoji_for_word("汗", 4);
+            CHECK(!e_han.empty() && e_han[0].text == "😅");
+
+            const auto e_wuyu = aux_dict.lookup_emoji_for_word("无语", 4);
+            CHECK(e_wuyu.size() >= 2 && e_wuyu[0].text == "😅" && e_wuyu[1].text == "😒");
+
+            const auto e_udon = aux_dict.lookup_emoji_for_word("乌冬面", 4);
+            CHECK(!e_udon.empty() && e_udon[0].text == "🍜");
+
+            const auto e_xin = aux_dict.lookup_emoji_for_word("新", 4);
+            CHECK(e_xin.empty());
+
+            // ttgq -> [乱系列, 笑死, 😂, 🤣], pressing '3' commits 😂
+            auto ttgq = type_seq(engine, "ttgq");
+            CHECK(ttgq.consumed && ttgq.preedit == "ttgq");
+            CHECK(ttgq.page_candidates.size() >= 4);
+            CHECK(ttgq.page_candidates[0].text == "乱系列" && !ttgq.page_candidates[0].is_emoji_assoc);
+            CHECK(ttgq.page_candidates[1].text == "笑死" && !ttgq.page_candidates[1].is_emoji_assoc);
+            CHECK(ttgq.page_candidates[2].text == "😂" && ttgq.page_candidates[2].is_emoji_assoc &&
+                  ttgq.page_candidates[2].code_hint.empty());
+            CHECK(ttgq.page_candidates[3].text == "🤣" && ttgq.page_candidates[3].is_emoji_assoc &&
+                  ttgq.page_candidates[3].code_hint.empty());
+            auto ttgq_pick = engine.handle_key('3', '3', false, false, false);
+            CHECK(ttgq_pick.consumed && ttgq_pick.commit_text == "😂" && !engine.has_composition());
+
+            // ajj -> [草, 𢀘, 🌿, ~...], pressing '3' commits 🌿
+            auto ajj = type_seq(engine, "ajj");
+            CHECK(ajj.consumed && ajj.preedit == "ajj");
+            CHECK(ajj.page_candidates.size() >= 4);
+            CHECK(ajj.page_candidates[0].text == "草" && !ajj.page_candidates[0].is_emoji_assoc);
+            CHECK(ajj.page_candidates[1].text == "𢀘" && !ajj.page_candidates[1].is_emoji_assoc);
+            CHECK(ajj.page_candidates[2].text == "🌿" && ajj.page_candidates[2].is_emoji_assoc &&
+                  ajj.page_candidates[2].code_hint.empty());
+            CHECK(!ajj.page_candidates[3].is_emoji_assoc &&
+                  !ajj.page_candidates[3].code_hint.empty() && ajj.page_candidates[3].code_hint[0] == '~');
+            auto ajj_pick = engine.handle_key('3', '3', false, false, false);
+            CHECK(ajj_pick.consumed && ajj_pick.commit_text == "🌿" && !engine.has_composition());
+
+            // ifh -> [汗, 汁, 😅, ...]
+            auto ifh = type_seq(engine, "ifh");
+            CHECK(ifh.consumed && ifh.page_candidates.size() >= 3);
+            CHECK(ifh.page_candidates[0].text == "汗" && ifh.page_candidates[1].text == "汁");
+            CHECK(ifh.page_candidates[2].text == "😅" && ifh.page_candidates[2].is_emoji_assoc);
+            engine.reset_composition();
+
+            // fqyg -> [无语, 无证, 无主, 😅, ...]
+            auto fqyg = type_seq(engine, "fqyg");
+            CHECK(fqyg.consumed && fqyg.page_candidates.size() >= 4);
+            CHECK(fqyg.page_candidates[0].text == "无语" && fqyg.page_candidates[1].text == "无证" &&
+                  fqyg.page_candidates[2].text == "无主");
+            CHECK(fqyg.page_candidates[3].text == "😅" && fqyg.page_candidates[3].is_emoji_assoc);
+            engine.reset_composition();
+
+            // 1-code JianMa ('g' -> '一') does not insert emoji associations
+            auto g1_assoc = type_seq(engine, "g");
+            CHECK(g1_assoc.page_candidates.size() >= 2);
+            CHECK(g1_assoc.page_candidates[0].text == "一" && !g1_assoc.page_candidates[0].is_emoji_assoc);
+            CHECK(!g1_assoc.page_candidates[1].is_emoji_assoc &&
+                  g1_assoc.page_candidates[1].code_hint.size() == 2 &&
+                  g1_assoc.page_candidates[1].code_hint[0] == '~');
+            engine.reset_composition();
+
+            // 4-code unique auto-commit is preserved even when the unique word has emoji associations
+            auto add_unique_emoji = user_dict.add_phrase("笑死", "xvvv", dict);
+            CHECK(add_unique_emoji.ok && add_unique_emoji.final_code == "xvvv");
+            auto xvvv_auto = type_seq(engine, "xvvv");
+            CHECK(xvvv_auto.consumed && xvvv_auto.commit_text == "笑死" && !engine.has_composition());
+
+            // When auto_commit_unique_at_4 is disabled, unique word + associated emojis remain visible
+            wubi::EngineConfig cfg = engine.config();
+            cfg.auto_commit_unique_at_4 = false;
+            engine.set_config(cfg);
+            auto xvvv_stay = type_seq(engine, "xvvv");
+            CHECK(xvvv_stay.consumed && xvvv_stay.commit_text.empty() && xvvv_stay.preedit == "xvvv");
+            CHECK(xvvv_stay.page_candidates.size() == 3);
+            CHECK(xvvv_stay.page_candidates[0].text == "笑死" && !xvvv_stay.page_candidates[0].is_emoji_assoc);
+            CHECK(xvvv_stay.page_candidates[1].text == "😂" && xvvv_stay.page_candidates[1].is_emoji_assoc);
+            CHECK(xvvv_stay.page_candidates[2].text == "🤣" && xvvv_stay.page_candidates[2].is_emoji_assoc);
+            engine.reset_composition();
+
+            // Config toggle disables and re-enables inline emoji association
+            cfg.auto_commit_unique_at_4 = true;
+            cfg.enable_emoji_association = false;
+            engine.set_config(cfg);
+            auto ajj_off = type_seq(engine, "ajj");
+            for (const auto& c : ajj_off.page_candidates) {
+                CHECK(!c.is_emoji_assoc);
+            }
+            engine.reset_composition();
+            auto ttgq_off = type_seq(engine, "ttgq");
+            for (const auto& c : ttgq_off.page_candidates) {
+                CHECK(!c.is_emoji_assoc);
+            }
+            engine.reset_composition();
+
+            cfg.enable_emoji_association = true;
+            engine.set_config(cfg);
+            auto ajj_on = type_seq(engine, "ajj");
+            CHECK(ajj_on.page_candidates.size() >= 3 && ajj_on.page_candidates[2].text == "🌿" &&
+                  ajj_on.page_candidates[2].is_emoji_assoc);
+            engine.reset_composition();
+        }
+
+        std::cout << "[PASS] AuxDict leading-z Pinyin reverse lookup, zv Emoji mode, inline Emoji association & non-leading wildcard\n";
     }
 
     // 3. Persistence reload

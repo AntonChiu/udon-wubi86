@@ -1,70 +1,70 @@
 # Udon Wubi86 Curated Emoji Dataset (UTF-8, LF)
-# Format: emoji<TAB>中文短标签<TAB>keyword1,keyword2,...
+# Format: emoji<TAB>中文短标签<TAB>keyword1,keyword2,...[<TAB>联想触发词1,联想触发词2,...]
 
 # === Top Popular ===
-😂	笑哭	xiao,xiaoku,xk,ha,haha,hh,laugh,lol,joy,cry,tears
-👍	点赞	zan,dianzan,dz,bang,qiang,hao,niu,666,thumbsup,like,good,ok
-❤️	红心	xin,aixin,ax,ai,love,heart,red,xihuan
-😊	微笑	xiao,weixiao,wx,kaixin,kx,gaoxing,smile,happy,blush
-🎉	庆祝	qingzhu,qz,gongxi,gx,sahua,party,tada,congrats,celebrate
-🔥	火热	huo,huore,hr,re,ran,bao,fire,hot,lit,burn
-😭	大哭	ku,daku,dk,leimu,lm,leiben,lb,shangxin,cry,sob,sad,tears,bawl
-🙏	拜托	baituo,bt,xiexie,xx,ganxie,gx,heshi,qidao,pray,thanks,please
-👌	没问题	ok,hao,meiwenti,mwt,keyi,ky,xing,okhand,good,yes
-🤔	思考	sikao,sk,xiang,xiangshenme,yiwen,yw,think,hmm,wonder
-✨	闪亮	shan,shanliang,sl,xingxing,xx,liangjingjing,sparkle,sparkles,shine,star
-😍	花痴	huachi,hc,xihuan,xh,aixin,se,love,hearteyes,crush,adore
-😅	汗颜	han,hanyan,hy,ganga,gg,kuxiao,sweat,awkward,phew,nervous
-👀	围观	kan,weiguan,wg,yanjing,yj,chigua,cg,eyes,look,see,watch
-🍜	乌冬面	mian,wudong,wd,wudongmian,wdm,lamian,lm,noodle,noodles,udon,ramen
+😂	笑哭	xiao,xiaoku,xk,ha,haha,hh,laugh,lol,joy,cry,tears	笑死,哈哈,哈哈哈,笑哭,好笑,爆笑,乐死
+👍	点赞	zan,dianzan,dz,bang,qiang,hao,niu,666,thumbsup,like,good,ok	赞,点赞,牛,牛逼,厉害,好评,给力
+❤️	红心	xin,aixin,ax,ai,love,heart,red,xihuan	爱,爱心,喜欢,比心,爱你,么么哒
+😊	微笑	xiao,weixiao,wx,kaixin,kx,gaoxing,smile,happy,blush	微笑,开心,高兴,快乐
+🎉	庆祝	qingzhu,qz,gongxi,gx,sahua,party,tada,congrats,celebrate	庆祝,恭喜,撒花,成功
+🔥	火热	huo,huore,hr,re,ran,bao,fire,hot,lit,burn	火,好火,火爆,热门
+😭	大哭	ku,daku,dk,leimu,lm,leiben,lb,shangxin,cry,sob,sad,tears,bawl	哭,大哭,呜呜,破防,哭死,泪目,难受
+🙏	拜托	baituo,bt,xiexie,xx,ganxie,gx,heshi,qidao,pray,thanks,please	拜托,谢谢,感谢,求求,辛苦,多谢,感恩
+👌	没问题	ok,hao,meiwenti,mwt,keyi,ky,xing,okhand,good,yes	好的,没问题,可以,收到
+🤔	思考	sikao,sk,xiang,xiangshenme,yiwen,yw,think,hmm,wonder	思考,想想,疑问,困惑
+✨	闪亮	shan,shanliang,sl,xingxing,xx,liangjingjing,sparkle,sparkles,shine,star	闪亮,漂亮,好看,绝美
+😍	花痴	huachi,hc,xihuan,xh,aixin,se,love,hearteyes,crush,adore	花痴,好看,绝了,真香,爱了
+😅	汗颜	han,hanyan,hy,ganga,gg,kuxiao,sweat,awkward,phew,nervous	汗,无语,流汗,尴尬,苦笑,汗颜,离谱,麻了
+👀	围观	kan,weiguan,wg,yanjing,yj,chigua,cg,eyes,look,see,watch	围观,吃瓜,看看
+🍜	乌冬面	mian,wudong,wd,wudongmian,wdm,lamian,lm,noodle,noodles,udon,ramen	乌冬,乌冬面,拉面,吃面
 
 # === Expressions & Emotions ===
-🤣	笑倒	xiao,xiaodao,xd,xiaosi,xs,ha,haha,rofl,laugh,lol
-🥰	喜爱	ai,xiai,xa,taoxin,tx,nuan,love,hearts,warm,adore
-😘	飞吻	qin,feiwen,fw,wen,meme,kiss,muah,love
+🤣	笑倒	xiao,xiaodao,xd,xiaosi,xs,ha,haha,rofl,laugh,lol	笑死,笑疯,笑翻,哈哈,爆笑,笑倒
+🥰	喜爱	ai,xiai,xa,taoxin,tx,nuan,love,hearts,warm,adore	喜欢,真好,温暖,爱你
+😘	飞吻	qin,feiwen,fw,wen,meme,kiss,muah,love	亲亲,么么,么么哒,飞吻
 😉	眨眼	zhayan,zy,qiaopi,qp,dongde,wink,flirt,blink
 😁	露齿笑	xiao,luchixiao,lcx,kaixin,kx,grin,smile,happy
 😄	大笑	xiao,daxiao,dx,kaixin,kx,ha,happy,smile,laugh
 😆	哈哈	haha,hh,xiao,kaixin,kx,laugh,xd,happy
-😋	美味	chan,meiwei,mw,haochi,hc,tian,yum,delicious,tasty
-😎	酷	ku,shuaiku,sk,mojing,mj,niubi,nb,cool,sunglasses,swag
+😋	美味	chan,meiwei,mw,haochi,hc,tian,yum,delicious,tasty	好吃,真香,美味,馋
+😎	酷	ku,shuaiku,sk,mojing,mj,niubi,nb,cool,sunglasses,swag	酷,帅气,牛逼
 🥳	派对	paidui,pd,qingzhu,qz,shengri,sr,party,celebrate,birthday
 🤩	星星眼	xingxingyan,xxy,chongbai,cb,jingyan,jy,starstruck,wow,amazing
-🥺	委屈	weiqu,wq,kelian,kl,qiubao,qb,qiu,qiuqiu,qq,pleading,puppy,puppyeyes,please,cute
-😤	生气	shengqi,sq,aojiao,aj,hen,qi,angry,huff,mad,proud
-😡	愤怒	fennu,fn,shengqi,sq,nu,huo,angry,rage,mad,furious
+🥺	委屈	weiqu,wq,kelian,kl,qiubao,qb,qiu,qiuqiu,qq,pleading,puppy,puppyeyes,please,cute	委屈,可怜,求求,求抱抱,呜呜
+😤	生气	shengqi,sq,aojiao,aj,hen,qi,angry,huff,mad,proud	生气,气死,不爽
+😡	愤怒	fennu,fn,shengqi,sq,nu,huo,angry,rage,mad,furious	愤怒,生气,气死,离谱
 🤬	爆粗	baocu,bc,ma,shengqi,sq,curse,angry,swear
-🤯	炸裂	zhalie,zl,zhenjing,zj,naodong,nd,mindblown,boom,shock
-😱	惊恐	jingkong,jk,xia,xiasi,xs,scream,shock,omg,scared
-😳	脸红	lianhong,lh,ganga,gg,haixiu,hx,flushed,shy,embarrassed
-🥵	好热	re,haore,hr,fashao,fs,hot,sweating
-🥶	好冷	leng,haoleng,hl,dong,bing,cold,freezing
-🤢	恶心	exin,ex,tu,xiangtu,xt,sick,nausea,gross
-🤮	呕吐	tu,outu,ot,exin,vomit,puke,sick
+🤯	炸裂	zhalie,zl,zhenjing,zj,naodong,nd,mindblown,boom,shock	炸裂,震惊,离谱,卧槽
+😱	惊恐	jingkong,jk,xia,xiasi,xs,scream,shock,omg,scared	吓死,震惊,惊恐,卧槽,救命
+😳	脸红	lianhong,lh,ganga,gg,haixiu,hx,flushed,shy,embarrassed	脸红,害羞,尴尬,社死
+🥵	好热	re,haore,hr,fashao,fs,hot,sweating	好热,热死
+🥶	好冷	leng,haoleng,hl,dong,bing,cold,freezing	好冷,冷死,冻死
+🤢	恶心	exin,ex,tu,xiangtu,xt,sick,nausea,gross	恶心,想吐
+🤮	呕吐	tu,outu,ot,exin,vomit,puke,sick	吐了,呕吐
 🤧	打喷嚏	penti,pt,ganmao,gm,sneeze,sick,tissue
 😷	口罩	kouzhao,kz,shengbing,sb,mask,sick,medical
 🤒	发烧	fashao,fs,shengbing,sb,fever,thermometer,sick
 🤕	受伤	shoushang,ss,bengdai,bd,hurt,injured,bandage
-😴	睡觉	shui,shuijiao,sj,kun,sleep,zzz,tired
+😴	睡觉	shui,shuijiao,sj,kun,sleep,zzz,tired	睡觉,晚安,困,好困,睡了
 😪	犯困	kun,fankun,fk,shui,lei,sleepy,tired
-🥱	打哈欠	haqian,hq,kun,lei,wuliao,yawn,sleepy,bored
-😵	晕倒	yun,yundao,yd,meng,dizzy,faint,ko
+🥱	打哈欠	haqian,hq,kun,lei,wuliao,yawn,sleepy,bored	困,好困,无聊,哈欠
+😵	晕倒	yun,yundao,yd,meng,dizzy,faint,ko	晕,晕了,头晕,懵了
 🥴	微醺	zui,weixun,wx,meng,woozy,drunk,dizzy
-🫠	融化	ronghua,rh,tan,ganga,melt,melting
-🤫	嘘	xu,bishi,bi,jingyin,jy,shh,quiet,secret
-🤭	偷笑	touxiao,tx,wuzui,wz,xiao,giggle,oops,teehee
+🫠	融化	ronghua,rh,tan,ganga,melt,melting	融化,麻了,尴尬
+🤫	嘘	xu,bishi,bi,jingyin,jy,shh,quiet,secret	嘘,保密,小声
+🤭	偷笑	touxiao,tx,wuzui,wz,xiao,giggle,oops,teehee	偷笑,捂嘴,嘿嘿
 🫢	捂嘴	wuzui,wz,jingya,jy,gasp,oops
-🫡	敬礼	jingli,jl,shoudao,sd,yes,salute,respect,sir
+🫡	敬礼	jingli,jl,shoudao,sd,yes,salute,respect,sir	收到,敬礼,明白,遵命
 🤐	闭嘴	bizui,bz,baomi,bm,zipper,mute,quiet
 🤨	挑眉	tiaomei,tm,huaiyi,hy,raised,skeptical,doubt
 🧐	审视	shenshi,ss,danyan,dy,yanjiu,yj,monocle,inspect,curious
-🙄	白眼	baiyan,by,wuyu,wy,fanbaiyan,fby,eyeroll,whatever,sigh
-😒	无语	wuyu,wy,buxie,bx,xianqi,xq,lengmo,lm,unamused,meh,sideeye,dislike,annoyed
+🙄	白眼	baiyan,by,wuyu,wy,fanbaiyan,fby,eyeroll,whatever,sigh	白眼,翻白眼
+😒	无语	wuyu,wy,buxie,bx,xianqi,xq,lengmo,lm,unamused,meh,sideeye,dislike,annoyed	无语,嫌弃,不屑
 😑	面无表情	mianwu,mw,wuyu,wy,daban,expressionless,blank,poker
 😐	淡定	danding,dd,pingjing,pj,wuyu,wy,neutral,meh,flat
 😶	沉默	chenmo,cm,wuyu,wy,silent,speechless,mute
-😏	坏笑	huaixiao,hx,deyi,dy,xieemei,smirk,sly,confident
-😞	失望	shiwang,sw,nanguo,ng,disappointed,sad,down
+😏	坏笑	huaixiao,hx,deyi,dy,xieemei,smirk,sly,confident	坏笑,懂的,嘿嘿,得意
+😞	失望	shiwang,sw,nanguo,ng,disappointed,sad,down	失望,难过
 😔	低落	diluo,dl,shangxin,sx,tanqi,pensive,sad,sorry
 😟	担心	danxin,dx,youlu,yl,worried,anxious,concern
 😕	困惑	kunhuo,kh,buming,bm,confused,puzzled
@@ -72,14 +72,14 @@
 ☹️	难过	nanguo,ng,shangxin,sad,frown
 😣	坚持	jianchi,jc,rennai,rn,struggle,persevere
 😖	纠结	jiujie,jj,fanzao,fz,confounded,frustrated
-😫	疲惫	pibei,pb,lei,haolei,hl,tired,exhausted,weary
-😩	崩溃	bengkui,bk,lei,weary,groan,frustrated
-🥹	感动	gandong,gd,hanlei,hl,xiangku,xk,touched,holdingtears,grateful
-😓	流汗	liuhan,lh,han,wuyu,wy,sweat,hard
+😫	疲惫	pibei,pb,lei,haolei,hl,tired,exhausted,weary	好累,累死,疲惫,心累
+😩	崩溃	bengkui,bk,lei,weary,groan,frustrated	崩溃,受不了,救命,心累
+🥹	感动	gandong,gd,hanlei,hl,xiangku,xk,touched,holdingtears,grateful	感动,泪目,破防,感谢
+😓	流汗	liuhan,lh,han,wuyu,wy,sweat,hard	汗,流汗,擦汗
 😥	松口气	songkouqi,skq,weiqu,relieved,sad,sweat
-😰	冷汗	lenghan,lh,jinzhang,jz,jinzhang,anxious,nervous,sweat
-😨	害怕	haipa,hp,kongju,kj,fear,scared,afraid
-😢	流泪	liulei,ll,shangxin,sx,ku,cry,tear,sad
+😰	冷汗	lenghan,lh,jinzhang,jz,jinzhang,anxious,nervous,sweat	冷汗,紧张,慌了
+😨	害怕	haipa,hp,kongju,kj,fear,scared,afraid	害怕,吓人,恐怖
+😢	流泪	liulei,ll,shangxin,sx,ku,cry,tear,sad	流泪,难过,伤心,委屈
 😿	猫哭	maoku,mk,ku,catcry,sad
 😹	猫笑哭	maoxiao,mx,xiao,catjoy,laugh
 😻	猫花痴	maoaixin,max,ai,catlove,hearteyes
@@ -88,17 +88,17 @@
 🙊	非礼勿言	wuyan,wy,bushuo,bs,monkey,speak
 
 # === Gestures & People ===
-👏	鼓掌	guzhang,gz,pashou,ps,bang,clap,applause,bravo
+👏	鼓掌	guzhang,gz,pashou,ps,bang,clap,applause,bravo	鼓掌,厉害,精彩
 🙌	欢呼	huanhu,hh,jushou,js,wansui,ws,celebrate,yay,praise
-🤝	握手	woshou,ws,hezuo,hz,chengjiao,cj,handshake,deal,agree
-🫶	比心	bixin,bx,ai,xin,heart,love,hands
+🤝	握手	woshou,ws,hezuo,hz,chengjiao,cj,handshake,deal,agree	握手,合作,成交
+🫶	比心	bixin,bx,ai,xin,heart,love,hands	比心,爱你,感谢
 👐	摊手	tanshou,ts,wunai,wn,openhands,hug
 🤲	捧手	pengshou,ps,qiudao,palms,pray
 🤜	碰拳	pengquan,pq,jiayou,fistbump,punch
 🤛	左碰拳	zuoquan,zq,pengquan,fistbump
-✊	加油	jiayou,jy,quantou,qt,nuli,fist,power,fight
+✊	加油	jiayou,jy,quantou,qt,nuli,fist,power,fight	加油,努力
 👊	出拳	chuquan,cq,da,quan,punch,fist,bro
-✌️	比耶	ye,biye,by,shengli,sl,jianzidao,peace,victory,v
+✌️	比耶	ye,biye,by,shengli,sl,jianzidao,peace,victory,v	耶,比耶,胜利,搞定
 🤞	许愿	xuyuan,xy,qiudao,qd,haoyun,hy,crossed,luck,wish
 🤟	爱你	aini,an,yaogun,yg,loveyou,rock
 🤘	摇滚	yaogun,yg,ku,rock,metal,horns
@@ -110,15 +110,15 @@
 ☝️	第一	yi,diyi,dy,tixing,tx,one,pointup,idea
 ✋	举手	jushou,js,ting,stop,hand,highfive
 🤚	手背	shoubei,sb,ting,raisedhand,stop
-👋	再见	zaijian,zj,baibai,bb,nihao,nh,huishou,hs,wave,bye,hello
+👋	再见	zaijian,zj,baibai,bb,nihao,nh,huishou,hs,wave,bye,hello	再见,拜拜,早安,你好
 🤏	一点点	yidiandian,ydd,xiao,pinch,tiny,little
 🤌	捏手	nieshou,ns,jingzhi,pinched,italian
-👎	踩	cai,buhao,bh,cha,thumbsdown,dislike,bad
-💪	肌肉	jirou,jr,jiayou,jy,qiangzhuang,qz,nuli,strong,muscle,flex,gym
-🫂	抱抱	baobao,bb,yongbao,yb,anwei,aw,hug,embrace,comfort
-🙇	鞠躬	jugong,jg,daoqian,dq,xiexie,bow,sorry,thanks
-🤦	捂脸	wulian,wl,wuyu,wy,dalian,dl,facepalm,doh,awkward
-🤷	摊肩	tanjian,tj,buzhidao,bzd,suibian,shrug,idk,whatever
+👎	踩	cai,buhao,bh,cha,thumbsdown,dislike,bad	踩,垃圾,不行,差评
+💪	肌肉	jirou,jr,jiayou,jy,qiangzhuang,qz,nuli,strong,muscle,flex,gym	加油,努力,健身
+🫂	抱抱	baobao,bb,yongbao,yb,anwei,aw,hug,embrace,comfort	抱抱,安慰
+🙇	鞠躬	jugong,jg,daoqian,dq,xiexie,bow,sorry,thanks	抱歉,不好意思,对不起,鞠躬
+🤦	捂脸	wulian,wl,wuyu,wy,dalian,dl,facepalm,doh,awkward	捂脸,离谱,服了
+🤷	摊肩	tanjian,tj,buzhidao,bzd,suibian,shrug,idk,whatever	摊手,不知道,随便,无奈
 🙋	举手提问	jushou,js,tiwen,tw,wo,raisehand,question,me
 💁	服务台	jieshao,js,bangzhu,bz,tip,info,sassy
 🏃	跑步	paobu,pb,pao,kuai,run,running,fast
@@ -141,38 +141,38 @@
 💜	紫心	zixin,zx,xin,ai,purpleheart,love
 🖤	黑心	heixin,hx,xin,ku,blackheart,dark
 🤍	白心	baixin,bx,xin,chunjie,whiteheart,pure
-💔	心碎	xinsui,xs,shangxin,sx,fenli,heartbreak,broken
+💔	心碎	xinsui,xs,shangxin,sx,fenli,heartbreak,broken	心碎,伤心,扎心
 ❣️	心叹号	xintanhao,xth,ai,heartexclamation
-💯	满分	manfen,mf,100,yibai,yb,wanmei,wm,100,perfect,full
-💢	怒	nu,shengqi,sq,qingjin,anger,mad
-💥	爆炸	baozha,bz,peng,boom,explosion,bang
+💯	满分	manfen,mf,100,yibai,yb,wanmei,wm,100,perfect,full	满分,完美,正确
+💢	怒	nu,shengqi,sq,qingjin,anger,mad	怒,生气,烦死了
+💥	爆炸	baozha,bz,peng,boom,explosion,bang	爆炸,炸了,崩了
 💫	头晕	touyun,ty,xingxing,dizzy,star
 💦	汗滴	handi,hd,shui,han,sweat,water,drops
-💨	溜了	liule,ll,kuai,pao,feng,dash,wind,fast,run
+💨	溜了	liule,ll,kuai,pao,feng,dash,wind,fast,run	溜了,跑路,撤了
 💬	气泡	qipao,qp,duihua,dh,shuo,speech,chat,talk,bubble
 💭	想法	xiangfa,xf,sikao,meng,thought,think,dream
 💤	困觉	kun,shuijiao,sj,zzz,sleep
 🎊	彩球	caiqiu,cq,qingzhu,qz,confetti,party
-🎁	礼物	liwu,lw,jingxi,jx,shengri,gift,present,box
+🎁	礼物	liwu,lw,jingxi,jx,shengri,gift,present,box	礼物,惊喜,红包
 🎈	气球	qiqiu,qq,qingzhu,qz,balloon,party
 🎀	蝴蝶结	hudiejie,hdj,keai,ka,ribbon,bow,cute
-🏆	奖杯	jiangbei,jb,guanjun,gj,diyi,trophy,winner,champion
+🏆	奖杯	jiangbei,jb,guanjun,gj,diyi,trophy,winner,champion	冠军,奖杯
 🥇	金牌	jinpai,jp,diyi,dy,gold,medal,first
 
 # === Work, Dev & Tech ===
-🚀	火箭	huojian,hj,fashe,fs,qifei,qf,kuai,rocket,launch,fast,ship
-🐛	Bug	bug,chong,chongzi,cz,cuowu,cw,debug,insect
+🚀	火箭	huojian,hj,fashe,fs,qifei,qf,kuai,rocket,launch,fast,ship	起飞,上线,发布,火箭
+🐛	Bug	bug,chong,chongzi,cz,cuowu,cw,debug,insect	虫子,缺陷,报错
 💻	电脑	diannao,dn,bijiben,bjb,daima,dm,kaifa,kf,laptop,computer,code,dev
 🖥️	台式机	taishiji,tsj,diannao,dn,xianshiqi,desktop,monitor,pc
 ⌨️	键盘	jianpan,jp,dazi,dz,shuru,sr,keyboard,type
 🖱️	鼠标	shubiao,sb,dianji,dj,mouse,click
 📱	手机	shouji,sj,dianhua,dh,phone,mobile
-☕	咖啡	kafei,kf,tishen,ts,tixing,tx,coffee,cafe,java
-🍵	茶	cha,lvcha,lc,hecha,hc,tea,green,matcha
-💡	灵感	linggan,lg,dengpao,dp,zhuyi,zy,idea,lightbulb,tip
-📌	图钉	tuding,td,zhiding,zd,guding,gd,pin,pushpin,note
+☕	咖啡	kafei,kf,tishen,ts,tixing,tx,coffee,cafe,java	咖啡,摸鱼,提神
+🍵	茶	cha,lvcha,lc,hecha,hc,tea,green,matcha	茶,喝茶,吃瓜
+💡	灵感	linggan,lg,dengpao,dp,zhuyi,zy,idea,lightbulb,tip	灵感,想法,点子,主意,建议
+📌	图钉	tuding,td,zhiding,zd,guding,gd,pin,pushpin,note	置顶,重点,标记
 📍	定位	dingwei,dw,weizhi,wz,dibiao,location,pin,map
-📝	笔记	biji,bj,beiwang,bw,xie,jilu,memo,note,write,edit
+📝	笔记	biji,bj,beiwang,bw,xie,jilu,memo,note,write,edit	笔记,记录,备忘,总结
 📋	剪贴板	jiantieban,jtb,qingdan,qd,fuzhi,clipboard,list,paste
 📄	文档	wendang,wd,wenjian,wj,doc,document,file,page
 📁	文件夹	wenjianjia,wjj,mulu,ml,folder,directory
@@ -181,22 +181,22 @@
 📈	上涨	shangzhang,sz,zengzhang,zz,qushi,qs,up,chart,growth,stonks
 📉	下跌	xiadie,xd,xiajiang,xj,down,chart,drop
 📅	日历	rili,rl,riqi,rq,richeng,rc,calendar,date,schedule
-⏰	闹钟	naozhong,nz,shijian,sj,tixing,tx,alarm,clock,time
+⏰	闹钟	naozhong,nz,shijian,sj,tixing,tx,alarm,clock,time	提醒,闹钟,打卡
 ⏱️	秒表	miaobiao,mb,jishi,js,stopwatch,timer
-⏳	沙漏	shalou,sl,dengdai,dd,shijian,hourglass,wait,loading
-🔍	搜索	sousuo,ss,chazhao,cz,fangdajing,fdj,search,find,zoom
-🔔	通知	tongzhi,tz,lingdang,ld,tixing,tx,bell,notify,alert
+⏳	沙漏	shalou,sl,dengdai,dd,shijian,hourglass,wait,loading	等待,稍等,加载
+🔍	搜索	sousuo,ss,chazhao,cz,fangdajing,fdj,search,find,zoom	搜索,排查
+🔔	通知	tongzhi,tz,lingdang,ld,tixing,tx,bell,notify,alert	通知,提醒
 🔕	静音	jingyin,jy,wurao,wr,mute,silent,nobell
-🔒	锁定	suo,suoding,sd,anquan,aq,jiami,lock,secure,private
+🔒	锁定	suo,suoding,sd,anquan,aq,jiami,lock,secure,private	锁定,加密,安全
 🔓	解锁	jiesuo,js,dakai,dk,kaifang,unlock,open
-🔑	钥匙	yaoshi,ys,mima,mm,miyao,my,key,password,secret
-🛠️	工具	gongju,gj,xiuli,xl,shezhi,sz,tools,fix,repair,build
-⚙️	设置	shezhi,sz,chilun,cl,peizhi,pz,settings,gear,config
+🔑	钥匙	yaoshi,ys,mima,mm,miyao,my,key,password,secret	密码,密钥,钥匙,关键
+🛠️	工具	gongju,gj,xiuli,xl,shezhi,sz,tools,fix,repair,build	修复,修理,工具
+⚙️	设置	shezhi,sz,chilun,cl,peizhi,pz,settings,gear,config	设置,配置
 🔧	扳手	banshou,bs,tiaoshi,ts,xiu,wrench,fix,tool
 🔨	锤子	chuizi,cz,qiao,da,hammer,build,hit
-🧪	测试	ceshi,cs,shiyan,sy,shiguan,test,lab,experiment
-🤖	机器人	jiqiren,jqr,ai,zidonghua,zdh,robot,bot,ai
-🎮	游戏	youxi,yx,shoubing,sb,wan,game,gaming,controller
+🧪	测试	ceshi,cs,shiyan,sy,shiguan,test,lab,experiment	测试,实验
+🤖	机器人	jiqiren,jqr,ai,zidonghua,zdh,robot,bot,ai	机器人,大模型
+🎮	游戏	youxi,yx,shoubing,sb,wan,game,gaming,controller	游戏,开黑
 🎧	耳机	erji,ej,yinyue,yy,ting,headphones,music,audio
 🎵	音符	yinfu,yf,yinyue,yy,ge,music,note,song
 🎶	音乐	yinyue,yy,changge,cg,xuanlv,music,notes,melody
@@ -211,25 +211,25 @@
 📎	回形针	huixingzhen,hxz,fujian,fj,paperclip,attach
 ✂️	剪刀	jiandao,jd,jianqie,jq,caijian,scissors,cut
 🗑️	垃圾桶	lajitong,ljt,shanchu,sc,qingkong,trash,delete,bin
-💰	金钱	qian,jinqian,jq,facai,fc,hongbao,money,cash,rich
-💸	花钱	huaqian,hq,feiqian,fq,chibukuai,spend,money,flying
+💰	金钱	qian,jinqian,jq,facai,fc,hongbao,money,cash,rich	钱,发财,红包,暴富,工资
+💸	花钱	huaqian,hq,feiqian,fq,chibukuai,spend,money,flying	花钱,破产,吃土
 💳	银行卡	yinhangka,yhk,shuaka,sk,zhifu,card,credit,pay
 🧾	账单	zhangdan,zd,fapiao,fp,xiaopiao,receipt,bill,invoice
 📧	邮件	youjian,yj,youxiang,yx,email,mail
 
 # === Symbols & Signs ===
-✅	完成	wancheng,wc,duigou,dg,tongguo,tg,ok,check,done,yes,pass
-❌	错误	cuowu,cw,chahao,ch,shibai,sb,cross,no,error,fail,wrong
-⚠️	警告	jinggao,jg,zhuyi,zy,weixian,wx,warning,alert,caution
-❓	问号	wenhao,wh,yiwen,yw,shenme,question,what
-❗	叹号	tanhao,th,zhongyao,zy,zhuyi,exclamation,important,alert
+✅	完成	wancheng,wc,duigou,dg,tongguo,tg,ok,check,done,yes,pass	完成,搞定,通过,已解决
+❌	错误	cuowu,cw,chahao,ch,shibai,sb,cross,no,error,fail,wrong	错误,失败,报错
+⚠️	警告	jinggao,jg,zhuyi,zy,weixian,wx,warning,alert,caution	警告,注意,小心,风险
+❓	问号	wenhao,wh,yiwen,yw,shenme,question,what	问号,疑问,黑人问号
+❗	叹号	tanhao,th,zhongyao,zy,zhuyi,exclamation,important,alert	重要,紧急
 ⭕	圆圈	yuanquan,yq,quan,dui,circle,o,yes
-🚫	禁止	jinzhi,jz,buxu,bx,tingzhi,forbid,ban,no,block
+🚫	禁止	jinzhi,jz,buxu,bx,tingzhi,forbid,ban,no,block	禁止,拒绝
 ➡️	向右箭头	you,youjiantou,yjt,xiayibu,right,arrow,next
 ⬅️	向左箭头	zuo,zuojiantou,zjt,fanhui,left,arrow,back
 ⬆️	向上箭头	shang,shangjiantou,sjt,tisheng,up,arrow
 ⬇️	向下箭头	xia,xiajiantou,xjt,xiajiang,down,arrow
-🔄	刷新	shuaxin,sx,xunhuan,xh,chongxin,refresh,sync,reload,loop
+🔄	刷新	shuaxin,sx,xunhuan,xh,chongxin,refresh,sync,reload,loop	刷新,重试,同步
 ➕	加号	jia,jiahao,jh,tianjia,plus,add
 ➖	减号	jian,jianhao,jh,shanchu,minus,remove
 🆕	新	xin,xinpin,xp,new
@@ -240,12 +240,12 @@
 🚩	红旗	hongqi,hq,biaoji,bj,chaxiang,flag,redflag,mark
 ⭐	星星	xing,xingxing,xx,shoucang,sc,star,favorite
 🌟	闪星	shanxing,sx,xingxing,liang,glowstar,shine
-⚡	闪电	shandian,sd,kuai,dian,nengliang,lightning,bolt,fast,zap
+⚡	闪电	shandian,sd,kuai,dian,nengliang,lightning,bolt,fast,zap	闪电,极速
 
 # === Food & Drinks ===
-🍲	火锅	huoguo,hg,tangguo,tg,zhuguo,hotpot,stew,pot,soup
+🍲	火锅	huoguo,hg,tangguo,tg,zhuguo,hotpot,stew,pot,soup	火锅,干饭
 🥟	饺子	jiaozi,jz,shuijiao,sj,guozi,dumpling,gyoza
-🍚	米饭	mifan,mf,fan,ganfan,gf,rice,bowl
+🍚	米饭	mifan,mf,fan,ganfan,gf,rice,bowl	干饭,吃饭,米饭
 🍣	寿司	shousi,ss,ribenliaoli,sushi,japanese
 🍱	便当	biandang,bd,hefan,hf,bento,lunchbox
 🍤	天妇罗	tianfuluo,tfl,zhaxia,zx,xia,shrimp,tempura
@@ -262,15 +262,15 @@
 🥪	三明治	sanmingzhi,smz,zaocan,sandwich,bread
 🥐	牛角包	niujiaobao,njb,mianbao,croissant,bread
 🍞	面包	mianbao,mb,tusi,bread,toast
-🍰	蛋糕	dangao,dg,tiandian,td,cake,dessert
-🎂	生日蛋糕	shengri,sr,dangao,dg,birthday,cake
+🍰	蛋糕	dangao,dg,tiandian,td,cake,dessert	蛋糕,甜品
+🎂	生日蛋糕	shengri,sr,dangao,dg,birthday,cake	生日,生日快乐
 🧁	纸杯蛋糕	zhibei,zb,dangao,cupcake,muffin
 🍩	甜甜圈	tiantianquan,ttq,donut,doughnut
 🍪	曲奇	quqi,qq,binggan,bg,cookie,biscuit
 🍫	巧克力	qiaokeli,qkl,tian,chocolate,candy
 🍬	糖果	tangguo,tg,tang,candy,sweet
 🍦	冰淇淋	bingqilin,bql,xuegao,xg,icecream,cone
-🍉	西瓜	xigua,xg,gua,shuiguo,watermelon,melon
+🍉	西瓜	xigua,xg,gua,shuiguo,watermelon,melon	吃瓜,西瓜
 🍓	草莓	caomei,cm,shuiguo,strawberry,berry
 🍒	樱桃	yingtao,yt,chelizi,cherry
 🍑	桃子	taozi,tz,shuimitao,peach
@@ -286,9 +286,9 @@
 🥓	培根	peigen,pg,rou,bacon
 🥚	鸡蛋	jidan,jd,dan,egg
 🧀	奶酪	nailao,nl,zhishi,zs,cheese
-🧋	奶茶	naicha,nc,zhenzhunaicha,zznc,boba,milktea,tea
-🍺	啤酒	pijiu,pj,hejiu,hj,ganbei,beer,drink
-🍻	干杯	ganbei,gb,hejiu,hj,qingzhu,cheers,beer
+🧋	奶茶	naicha,nc,zhenzhunaicha,zznc,boba,milktea,tea	奶茶,喝奶茶
+🍺	啤酒	pijiu,pj,hejiu,hj,ganbei,beer,drink	啤酒,喝酒,干杯
+🍻	干杯	ganbei,gb,hejiu,hj,qingzhu,cheers,beer	干杯,喝酒,庆祝
 🍷	红酒	hongjiu,hj,putaojiu,wine,redwine
 🥂	香槟	xiangbin,xb,ganbei,gb,champagne,cheers
 🥤	饮料	yinliao,yl,kele,kl,soda,cup,drink
@@ -296,68 +296,68 @@
 🥛	牛奶	niunai,nn,nai,milk
 
 # === Animals & Nature ===
-🐱	猫咪	mao,maomi,mm,xiaomao,xm,miao,cat,kitty,meow
-🐶	狗狗	gou,gougou,gg,xiaogou,xg,wang,dog,puppy,woof
-🐼	熊猫	xiongmao,xm,guobao,gb,panda
+🐱	猫咪	mao,maomi,mm,xiaomao,xm,miao,cat,kitty,meow	猫,猫咪,小猫,猫猫
+🐶	狗狗	gou,gougou,gg,xiaogou,xg,wang,dog,puppy,woof	狗,狗狗,小狗,狗头
+🐼	熊猫	xiongmao,xm,guobao,gb,panda	熊猫,国宝
 🦊	狐狸	huli,hl,fox
 🐰	兔子	tuzi,tz,xiaotu,xt,rabbit,bunny
 🐻	小熊	xiong,xiaoxiong,xx,bear
 🐨	考拉	kaola,kl,koala
 🐯	老虎	laohu,lh,hu,tiger
 🦁	狮子	shizi,sz,shi,lion
-🐮	奶牛	niu,nainiu,nn,niubi,nb,cow,ox
-🐷	小猪	zhu,xiaozhu,xz,zhutou,pig,oink
-🐸	青蛙	qingwa,qw,wa,gua,frog
+🐮	奶牛	niu,nainiu,nn,niubi,nb,cow,ox	牛,牛逼
+🐷	小猪	zhu,xiaozhu,xz,zhutou,pig,oink	猪,小猪,猪头
+🐸	青蛙	qingwa,qw,wa,gua,frog	青蛙,蛙
 🐵	猴子	houzi,hz,hou,monkey
 🐔	小鸡	ji,xiaoji,xj,gongji,chicken,rooster
 🐧	企鹅	qie,qe,qq,penguin
 🐦	小鸟	niao,xiaoniao,xn,bird
-🦆	鸭子	yazi,yz,ya,gaga,duck
-🦉	猫头鹰	maotouying,mty,aoye,owl
+🦆	鸭子	yazi,yz,ya,gaga,duck	鸭,鸭子,冲鸭
+🦉	猫头鹰	maotouying,mty,aoye,owl	熬夜,猫头鹰
 🦋	蝴蝶	hudie,hd,butterfly
 🐝	蜜蜂	mifeng,mf,feng,bee
 🐞	瓢虫	piaochong,pc,chong,ladybug,bug
-🐢	乌龟	wugui,wg,gui,man,turtle,slow
+🐢	乌龟	wugui,wg,gui,man,turtle,slow	乌龟,好慢
 🐍	蛇	she,xiaoshe,xs,snake,python
 🐳	鲸鱼	jingyu,jy,jing,docker,whale
 🐬	海豚	haitun,ht,dolphin
-🐟	小鱼	yu,xiaoyu,xy,moyu,my,fish
+🐟	小鱼	yu,xiaoyu,xy,moyu,my,fish	摸鱼,划水,鱼
 🐙	章鱼	zhangyu,zy,youyu,github,octopus
 🦀	螃蟹	pangxie,px,xie,rust,crab
 🦄	独角兽	dujiaoshou,djs,unicorn
-🐲	龙	long,shenlong,sl,dragon
+🐲	龙	long,shenlong,sl,dragon	龙,神龙
 🐾	爪印	zhuayin,zy,jiao,maozhua,paw,prints
 🌱	幼苗	youmiao,ym,faya,fy,xiaocao,seedling,sprout,plant
-🌿	绿叶	lvye,ly,yezi,yz,herb,leaf,plant
-🌸	樱花	yinghua,yh,hua,huaduo,cherry,blossom,flower,sakura
-🌹	玫瑰	meigui,mg,hua,ai,rose,flower,love
+🌿	绿叶	lvye,ly,yezi,yz,herb,leaf,plant	草,生草,绿叶,叶子
+🌸	樱花	yinghua,yh,hua,huaduo,cherry,blossom,flower,sakura	樱花
+🌹	玫瑰	meigui,mg,hua,ai,rose,flower,love	玫瑰,送花
 🌻	向日葵	xiangrikui,xrk,kuihua,sunflower,flower
 🌷	郁金香	yujinxiang,yjx,hua,tulip,flower
 🌲	松树	songshu,ss,shu,tree,pine,evergreen
-🍀	四叶草	siyecao,syc,xingyun,xy,clover,luck,fourleaf
+🍀	四叶草	siyecao,syc,xingyun,xy,clover,luck,fourleaf	幸运,好运,四叶草
 🍁	枫叶	fengye,fy,qiutian,qt,maple,leaf,autumn
 
 # === Weather, Travel & Places ===
-☀️	晴天	qingtian,qt,taiyang,ty,yangguang,sun,sunny,weather
+☀️	晴天	qingtian,qt,taiyang,ty,yangguang,sun,sunny,weather	晴天,太阳,早安
 🌤️	多云转晴	duoyun,dy,qing,mostlysunny,weather
 ⛅	多云	duoyun,dy,yin,cloud,cloudy,weather
 ☁️	阴天	yintian,yt,yun,cloud,cloudy
-🌧️	下雨	xiayu,xy,yu,yutian,rain,rainy,weather
+🌧️	下雨	xiayu,xy,yu,yutian,rain,rainy,weather	下雨,雨天
 ⛈️	雷雨	leiyu,ly,baoyu,by,shandian,storm,thunder,rain
-❄️	下雪	xiaxue,xx,xue,dongtian,snow,snowflake,cold
-🌈	彩虹	caihong,ch,hong,rainbow
-🌙	月亮	yueliang,yl,wanshang,ws,wanan,moon,night
+❄️	下雪	xiaxue,xx,xue,dongtian,snow,snowflake,cold	下雪,好冷
+🌈	彩虹	caihong,ch,hong,rainbow	彩虹
+🌙	月亮	yueliang,yl,wanshang,ws,wanan,moon,night	晚安,月亮,熬夜
 🌍	地球	diqiu,dq,shijie,sj,earth,world,globe
 🌊	海浪	hailang,hl,dahai,dh,lang,wave,ocean,sea
 🚗	汽车	qiche,qc,kaiche,kc,che,car,drive,auto
 🚕	出租车	chuzuche,czc,dache,dc,taxi,cab
 🚌	公交车	gongjiao,gj,bashi,bs,bus
 🚆	火车	huoche,hc,gaotie,gt,ditie,train,rail
-✈️	飞机	feiji,fj,chuxing,cx,lvxing,plane,flight,travel
+✈️	飞机	feiji,fj,chuxing,cx,lvxing,plane,flight,travel	出差,旅游,飞机
 🚢	轮船	lunchuan,lc,chuan,ship,boat
 🚲	自行车	zixingche,zxc,danche,dc,qiche,bike,bicycle
-🏠	房子	fangzi,fz,jia,home,house
-🏢	公司	gongsi,gs,bangong,bg,dalou,office,building,work
+🏠	房子	fangzi,fz,jia,home,house	回家,到家,房子
+🏢	公司	gongsi,gs,bangong,bg,dalou,office,building,work	上班,公司,加班
 🏥	医院	yiyuan,yy,yisheng,hospital,medical
 🏫	学校	xuexiao,xx,shangxue,sx,school,study
 🏪	便利店	bianlidian,bld,chaoshi,cs,shop,store
