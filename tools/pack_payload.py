@@ -63,6 +63,8 @@ def main() -> None:
         ("Wubi86TSF_x64.dll", os.path.join(args.dist_dir, "Wubi86TSF_x64.dll")),
         ("Wubi86TSF_x86.dll", os.path.join(args.dist_dir, "Wubi86TSF_x86.dll")),
         ("data\\wubi86.wbdic", os.path.join(args.dist_dir, "data", "wubi86.wbdic")),
+        ("data\\pinyin.txt", os.path.join(args.dist_dir, "data", "pinyin.txt")),
+        ("data\\emoji.txt", os.path.join(args.dist_dir, "data", "emoji.txt")),
     ]
 
     archive = bytearray()

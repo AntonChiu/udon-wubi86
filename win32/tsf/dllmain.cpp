@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <msctf.h>
 #include <objbase.h>
+#include <oleauto.h>
 
 #include "guids.hpp"
 #include "text_service.hpp"
@@ -113,6 +114,71 @@ const GUID kCategories[] = {
     GUID_TFCAT_TIPCAP_SECUREMODE,
 };
 
+void register_tsf_categories() {
+    ITfCategoryMgr* pCatMgr = nullptr;
+    if (SUCCEEDED(CoCreateInstance(
+            CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER,
+            IID_ITfCategoryMgr, reinterpret_cast<void**>(&pCatMgr)))) {
+        for (const GUID& cat : kCategories) {
+            pCatMgr->RegisterCategory(CLSID_UdonWubi86TextService, cat, CLSID_UdonWubi86TextService);
+        }
+        pCatMgr->Release();
+    }
+}
+
+bool is_profile_already_registered_for_path(const std::wstring& expected_dll_path) {
+    if (expected_dll_path.empty()) {
+        return false;
+    }
+
+    const std::wstring clsid_str = guid_to_wstring(CLSID_UdonWubi86TextService);
+    const std::wstring inproc_path = L"CLSID\\" + clsid_str + L"\\InprocServer32";
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, inproc_path.c_str(), 0, KEY_READ, &hKey) != ERROR_SUCCESS) {
+        return false;
+    }
+    wchar_t reg_path[MAX_PATH * 2]{};
+    DWORD cb = sizeof(reg_path);
+    DWORD type = 0;
+    const LONG qres = RegQueryValueExW(hKey, nullptr, nullptr, &type, reinterpret_cast<LPBYTE>(reg_path), &cb);
+    RegCloseKey(hKey);
+    if (qres != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ) ||
+        _wcsicmp(reg_path, expected_dll_path.c_str()) != 0) {
+        return false;
+    }
+
+    const LANGID langid = MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED);
+    ITfInputProcessorProfileMgr* pProfMgr = nullptr;
+    if (FAILED(CoCreateInstance(
+            CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
+            IID_ITfInputProcessorProfileMgr, reinterpret_cast<void**>(&pProfMgr))) || !pProfMgr) {
+        return false;
+    }
+    TF_INPUTPROCESSORPROFILE prof{};
+    const HRESULT hrProf = pProfMgr->GetProfile(
+        TF_PROFILETYPE_INPUTPROCESSOR, langid, CLSID_UdonWubi86TextService, GUID_UdonWubi86Profile, nullptr, &prof);
+    pProfMgr->Release();
+    if (FAILED(hrProf) || prof.dwProfileType != TF_PROFILETYPE_INPUTPROCESSOR) {
+        return false;
+    }
+
+    ITfInputProcessorProfiles* pProfs = nullptr;
+    if (FAILED(CoCreateInstance(
+            CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
+            IID_ITfInputProcessorProfiles, reinterpret_cast<void**>(&pProfs))) || !pProfs) {
+        return false;
+    }
+    BSTR bstrDesc = nullptr;
+    const HRESULT hrDesc = pProfs->GetLanguageProfileDescription(
+        CLSID_UdonWubi86TextService, langid, GUID_UdonWubi86Profile, &bstrDesc);
+    pProfs->Release();
+    const bool desc_ok = SUCCEEDED(hrDesc) && bstrDesc != nullptr && wcscmp(bstrDesc, kProfileDesc) == 0;
+    if (bstrDesc) {
+        SysFreeString(bstrDesc);
+    }
+    return desc_ok;
+}
+
 HRESULT register_tsf_profile() {
     ITfInputProcessorProfileMgr* pProfMgr = nullptr;
     HRESULT hr = CoCreateInstance(
@@ -140,16 +206,7 @@ HRESULT register_tsf_profile() {
     pProfMgr->Release();
     if (FAILED(hr)) return hr;
 
-    ITfCategoryMgr* pCatMgr = nullptr;
-    hr = CoCreateInstance(
-        CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER,
-        IID_ITfCategoryMgr, reinterpret_cast<void**>(&pCatMgr));
-    if (SUCCEEDED(hr)) {
-        for (const GUID& cat : kCategories) {
-            pCatMgr->RegisterCategory(CLSID_UdonWubi86TextService, cat, CLSID_UdonWubi86TextService);
-        }
-        pCatMgr->Release();
-    }
+    register_tsf_categories();
     return S_OK;
 }
 
@@ -219,7 +276,23 @@ STDAPI DllCanUnloadNow() {
 
 STDAPI DllRegisterServer() {
     const HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    // Clear any previously cached TIP profile/name before re-registering (helps upgrades/renames refresh cleanly)
+
+    wchar_t current_dll_path[MAX_PATH * 2]{};
+    const DWORD path_len = GetModuleFileNameW(
+        wubi::tsf::g_hInst, current_dll_path, static_cast<DWORD>(std::size(current_dll_path)));
+    const std::wstring expected_path(current_dll_path, path_len);
+
+    if (wubi::tsf::is_profile_already_registered_for_path(expected_path)) {
+        if (!wubi::tsf::register_com_server()) {
+            if (SUCCEEDED(hrCo)) CoUninitialize();
+            return E_FAIL;
+        }
+        wubi::tsf::register_tsf_categories();
+        if (SUCCEEDED(hrCo)) CoUninitialize();
+        return S_OK;
+    }
+
+    // Clear any previously cached TIP profile/name before re-registering (helps fresh installs/renames)
     wubi::tsf::install_layout_or_tip(true);
     wubi::tsf::unregister_tsf_profile();
 

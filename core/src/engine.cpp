@@ -12,7 +12,22 @@ bool is_wubi_letter(char ch) noexcept {
     return ch >= 'a' && ch <= 'z';
 }
 
-bool is_punctuation_key(char ascii) noexcept {
+bool is_ctrl_period(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool chinese_mode) noexcept {
+    return chinese_mode && ctrl && !alt && !shift && (vk == 0xBEu || ascii == '.');
+}
+
+bool is_pure_modifier_key(uint32_t vk, char ascii) noexcept {
+    if (ascii != 0) {
+        return false;
+    }
+    return vk == static_cast<uint32_t>(KeyCode::Shift) ||
+           vk == static_cast<uint32_t>(KeyCode::Control) ||
+           vk == static_cast<uint32_t>(KeyCode::Menu);
+}
+
+} // namespace
+
+bool is_chinese_punct_trigger(char ascii) noexcept {
     switch (ascii) {
     case ',':
     case '.':
@@ -25,20 +40,30 @@ bool is_punctuation_key(char ascii) noexcept {
     case '<':
     case '>':
     case '\\':
-    case '"':
-    case '\'':
     case '[':
     case ']':
+    case '"':
+    case '\'':
+    case '^':
+    case '_':
+    case '~':
+    case '`':
+    case '$':
         return true;
     default:
         return false;
     }
 }
 
-} // namespace
-
-WubiEngine::WubiEngine(const BinaryDict& dict, UserDict& user_dict, EngineConfig config)
-    : dict_(dict), user_dict_(user_dict), config_(config) {
+WubiEngine::WubiEngine(const BinaryDict& dict,
+                       UserDict& user_dict,
+                       EngineConfig config,
+                       const AuxDict* aux_dict)
+    : dict_(dict),
+      user_dict_(user_dict),
+      config_(config),
+      aux_dict_(aux_dict),
+      chinese_punctuation_(config.chinese_punctuation) {
     if (config_.page_size == 0 || config_.page_size > 9) {
         config_.page_size = 5;
     }
@@ -49,10 +74,20 @@ void WubiEngine::set_config(const EngineConfig& cfg) {
     if (config_.page_size == 0 || config_.page_size > 9) {
         config_.page_size = 5;
     }
+    chinese_punctuation_ = config_.chinese_punctuation;
     refresh_candidates();
 }
 
-bool WubiEngine::should_eat_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock) const noexcept {
+bool WubiEngine::should_eat_key(uint32_t vk,
+                                char ascii,
+                                bool shift,
+                                bool ctrl,
+                                bool alt,
+                                bool caps_lock,
+                                bool after_digit) const noexcept {
+    if (is_ctrl_period(vk, ascii, shift, ctrl, alt, chinese_mode_)) {
+        return true;
+    }
     if (ctrl || alt || !chinese_mode_ || caps_lock) {
         return false;
     }
@@ -67,7 +102,8 @@ bool WubiEngine::should_eat_key(uint32_t vk, char ascii, bool shift, bool ctrl, 
     }
 
     if (!buffer_.empty()) {
-        if (ascii >= '1' && ascii <= static_cast<char>('0' + config_.page_size)) {
+        const size_t max_digit = std::min<size_t>(9, effective_page_size());
+        if (ascii >= '1' && ascii <= static_cast<char>('0' + max_digit)) {
             return true;
         }
         if (ascii == '-' || ascii == '=') {
@@ -90,7 +126,16 @@ bool WubiEngine::should_eat_key(uint32_t vk, char ascii, bool shift, bool ctrl, 
         }
     }
 
-    if (is_punctuation_key(ascii)) {
+    if (is_chinese_punct_trigger(ascii)) {
+        if (buffer_.empty()) {
+            if (!chinese_punctuation_) {
+                return false;
+            }
+            const bool effective_after_digit = after_digit || last_key_was_digit_;
+            if (config_.smart_number_punctuation && effective_after_digit && (ascii == '.' || ascii == ':')) {
+                return false;
+            }
+        }
         return true;
     }
     return false;
@@ -104,9 +149,18 @@ KeyAction WubiEngine::toggle_mode() {
         candidates_.clear();
         highlight_index_ = 0;
         page_index_ = 0;
+        emoji_category_ = 0;
     }
+    last_key_was_digit_ = false;
     chinese_mode_ = !chinese_mode_;
     return build_action(true, std::move(commit), chinese_mode_ ? "中" : "英");
+}
+
+KeyAction WubiEngine::toggle_punctuation() {
+    chinese_punctuation_ = !chinese_punctuation_;
+    config_.chinese_punctuation = chinese_punctuation_;
+    last_key_was_digit_ = false;
+    return build_action(true, {}, chinese_punctuation_ ? "。" : ".");
 }
 
 KeyAction WubiEngine::reset_composition(bool commit_raw) {
@@ -118,7 +172,93 @@ KeyAction WubiEngine::reset_composition(bool commit_raw) {
     candidates_.clear();
     highlight_index_ = 0;
     page_index_ = 0;
+    emoji_category_ = 0;
+    last_key_was_digit_ = false;
     return build_action(false, std::move(commit));
+}
+
+KeyAction WubiEngine::on_focus_lost() {
+    buffer_.clear();
+    candidates_.clear();
+    highlight_index_ = 0;
+    page_index_ = 0;
+    emoji_category_ = 0;
+    double_quote_open_ = false;
+    single_quote_open_ = false;
+    last_key_was_digit_ = false;
+    return build_action(false);
+}
+
+bool WubiEngine::is_emoji_grid_mode() const noexcept {
+    return config_.enable_emoji &&
+           aux_dict_ != nullptr &&
+           buffer_.size() >= 2 &&
+           buffer_[0] == 'z' &&
+           buffer_[1] == 'v';
+}
+
+size_t WubiEngine::effective_page_size() const noexcept {
+    return is_emoji_grid_mode() ? 40u : config_.page_size;
+}
+
+KeyAction WubiEngine::select_candidate(size_t local_idx) {
+    last_key_was_digit_ = false;
+    if (buffer_.empty()) {
+        return build_action(false);
+    }
+    const size_t page_sz = effective_page_size();
+    const size_t abs_idx = page_index_ * page_sz + local_idx;
+    if (abs_idx < candidates_.size()) {
+        std::string commit = candidates_[abs_idx].text;
+        buffer_.clear();
+        candidates_.clear();
+        highlight_index_ = 0;
+        page_index_ = 0;
+        emoji_category_ = 0;
+        return build_action(true, std::move(commit));
+    }
+    return build_action(true);
+}
+
+KeyAction WubiEngine::flip_page(int delta) {
+    last_key_was_digit_ = false;
+    if (buffer_.empty()) {
+        return build_action(false);
+    }
+    const size_t page_sz = effective_page_size();
+    const size_t total_pages = candidates_.empty()
+                                   ? 0
+                                   : (candidates_.size() + page_sz - 1) / page_sz;
+    if (total_pages > 0) {
+        const ptrdiff_t target = static_cast<ptrdiff_t>(page_index_) + static_cast<ptrdiff_t>(delta);
+        const ptrdiff_t clamped = std::clamp<ptrdiff_t>(target, 0, static_cast<ptrdiff_t>(total_pages - 1));
+        const size_t new_page = static_cast<size_t>(clamped);
+        if (new_page != page_index_) {
+            page_index_ = new_page;
+            highlight_index_ = page_index_ * page_sz;
+        }
+    }
+    return build_action(true);
+}
+
+void WubiEngine::set_highlight_local(size_t local_idx) {
+    if (candidates_.empty()) {
+        return;
+    }
+    const size_t page_sz = effective_page_size();
+    const size_t abs_idx = page_index_ * page_sz + local_idx;
+    if (abs_idx < candidates_.size()) {
+        highlight_index_ = abs_idx;
+    }
+}
+
+KeyAction WubiEngine::set_emoji_category(size_t cat_idx) {
+    emoji_category_ = cat_idx;
+    if (is_emoji_grid_mode() && buffer_.size() == 2) {
+        query_candidates();
+        return build_action(true);
+    }
+    return build_action(false);
 }
 
 void WubiEngine::refresh_candidates() {
@@ -131,16 +271,30 @@ void WubiEngine::refresh_candidates() {
     query_candidates();
 }
 
-KeyAction WubiEngine::handle_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock) {
+KeyAction WubiEngine::handle_key(uint32_t vk,
+                                   char ascii,
+                                   bool shift,
+                                   bool ctrl,
+                                   bool alt,
+                                   bool caps_lock,
+                                   bool after_digit) {
+    if (is_ctrl_period(vk, ascii, shift, ctrl, alt, chinese_mode_)) {
+        return toggle_punctuation();
+    }
     if (ctrl || alt || !chinese_mode_ || caps_lock) {
+        if (!is_pure_modifier_key(vk, ascii)) {
+            last_key_was_digit_ = false;
+        }
         return build_action(false);
     }
 
+    const bool effective_after_digit = after_digit || last_key_was_digit_;
     const bool is_alpha = (ascii >= 'a' && ascii <= 'z') || (ascii >= 'A' && ascii <= 'Z');
     const char lower = (ascii >= 'A' && ascii <= 'Z') ? static_cast<char>(ascii - 'A' + 'a') : ascii;
 
     // 0. Shift + Letter: pass through uppercase directly when idle, or commit top + uppercase when composing
     if (shift && is_alpha) {
+        last_key_was_digit_ = false;
         if (buffer_.empty()) {
             return build_action(false);
         }
@@ -152,13 +306,21 @@ KeyAction WubiEngine::handle_key(uint32_t vk, char ascii, bool shift, bool ctrl,
 
     // 1. Letters a..z
     if (is_wubi_letter(lower)) {
+        last_key_was_digit_ = false;
         std::string commit;
 
-        // Allow custom user codes longer than 4 only if user dict already matches or buffer < 4
-        if (buffer_.size() >= 4 && config_.auto_commit_on_5th_key) {
-            commit = commit_selected_or_clear();
-        } else if (buffer_.size() >= 8) {
-            commit = commit_selected_or_clear();
+        const bool leading_z = !buffer_.empty() && buffer_[0] == 'z';
+        if (leading_z) {
+            if (buffer_.size() >= 16) {
+                return build_action(true);
+            }
+        } else {
+            // Allow custom user codes longer than 4 only if user dict already matches or buffer < 4
+            if (buffer_.size() >= 4 && config_.auto_commit_on_5th_key) {
+                commit = commit_selected_or_clear();
+            } else if (buffer_.size() >= 8) {
+                commit = commit_selected_or_clear();
+            }
         }
 
         buffer_.push_back(lower);
@@ -178,101 +340,138 @@ KeyAction WubiEngine::handle_key(uint32_t vk, char ascii, bool shift, bool ctrl,
 
     // 2. Keys active only while composing
     if (!buffer_.empty()) {
+        const size_t page_sz = effective_page_size();
+        const size_t max_digit = std::min<size_t>(9, page_sz);
+        const bool in_grid = is_emoji_grid_mode();
+
         if (vk == static_cast<uint32_t>(KeyCode::Space)) {
+            last_key_was_digit_ = false;
             std::string commit = commit_selected_or_clear();
             return build_action(true, std::move(commit));
         }
 
-        if (lower >= '1' && lower <= static_cast<char>('0' + config_.page_size)) {
-            const size_t local_idx = static_cast<size_t>(lower - '1');
-            const size_t abs_idx = page_index_ * config_.page_size + local_idx;
-            if (abs_idx < candidates_.size()) {
-                std::string commit = candidates_[abs_idx].text;
-                buffer_.clear();
-                candidates_.clear();
-                highlight_index_ = 0;
-                page_index_ = 0;
-                return build_action(true, std::move(commit));
-            }
-            return build_action(true);
+        if (lower >= '1' && lower <= static_cast<char>('0' + max_digit)) {
+            return select_candidate(static_cast<size_t>(lower - '1'));
         }
 
         if (vk == static_cast<uint32_t>(KeyCode::Return)) {
+            last_key_was_digit_ = false;
+            if (in_grid && !candidates_.empty()) {
+                std::string commit = commit_selected_or_clear();
+                return build_action(true, std::move(commit));
+            }
             std::string commit = buffer_;
             buffer_.clear();
             candidates_.clear();
             highlight_index_ = 0;
             page_index_ = 0;
+            emoji_category_ = 0;
             return build_action(true, std::move(commit));
         }
 
         if (vk == static_cast<uint32_t>(KeyCode::Escape)) {
+            last_key_was_digit_ = false;
             buffer_.clear();
             candidates_.clear();
             highlight_index_ = 0;
             page_index_ = 0;
+            emoji_category_ = 0;
             return build_action(true);
         }
 
         if (vk == static_cast<uint32_t>(KeyCode::Backspace)) {
+            last_key_was_digit_ = false;
             buffer_.pop_back();
+            if (buffer_.size() < 2) {
+                emoji_category_ = 0;
+            }
             refresh_candidates();
             return build_action(true);
         }
 
-        const size_t total_pages = candidates_.empty()
-                                       ? 0
-                                       : (candidates_.size() + config_.page_size - 1) / config_.page_size;
-
-        if (lower == '-' || vk == static_cast<uint32_t>(KeyCode::PageUp) ||
-            vk == static_cast<uint32_t>(KeyCode::Left)) {
-            if (page_index_ > 0) {
-                --page_index_;
-                highlight_index_ = page_index_ * config_.page_size;
-            }
-            return build_action(true);
+        if (lower == '-' || vk == static_cast<uint32_t>(KeyCode::PageUp)) {
+            return flip_page(-1);
         }
 
-        if (lower == '=' || vk == static_cast<uint32_t>(KeyCode::PageDown) ||
-            vk == static_cast<uint32_t>(KeyCode::Right)) {
-            if (page_index_ + 1 < total_pages) {
-                ++page_index_;
-                highlight_index_ = page_index_ * config_.page_size;
+        if (lower == '=' || vk == static_cast<uint32_t>(KeyCode::PageDown)) {
+            return flip_page(+1);
+        }
+
+        if (vk == static_cast<uint32_t>(KeyCode::Left)) {
+            if (in_grid) {
+                last_key_was_digit_ = false;
+                if (!candidates_.empty()) {
+                    highlight_index_ = (highlight_index_ == 0) ? (candidates_.size() - 1) : (highlight_index_ - 1);
+                    page_index_ = highlight_index_ / page_sz;
+                }
+                return build_action(true);
             }
-            return build_action(true);
+            return flip_page(-1);
+        }
+
+        if (vk == static_cast<uint32_t>(KeyCode::Right)) {
+            if (in_grid) {
+                last_key_was_digit_ = false;
+                if (!candidates_.empty()) {
+                    highlight_index_ = (highlight_index_ + 1) % candidates_.size();
+                    page_index_ = highlight_index_ / page_sz;
+                }
+                return build_action(true);
+            }
+            return flip_page(+1);
         }
 
         if (vk == static_cast<uint32_t>(KeyCode::Up)) {
+            last_key_was_digit_ = false;
             if (!candidates_.empty()) {
-                if (highlight_index_ == 0) {
+                if (in_grid) {
+                    highlight_index_ = (highlight_index_ >= 8) ? (highlight_index_ - 8) : 0;
+                } else if (highlight_index_ == 0) {
                     highlight_index_ = candidates_.size() - 1;
                 } else {
                     --highlight_index_;
                 }
-                page_index_ = highlight_index_ / config_.page_size;
+                page_index_ = highlight_index_ / page_sz;
             }
             return build_action(true);
         }
 
         if (vk == static_cast<uint32_t>(KeyCode::Down)) {
+            last_key_was_digit_ = false;
             if (!candidates_.empty()) {
-                highlight_index_ = (highlight_index_ + 1) % candidates_.size();
-                page_index_ = highlight_index_ / config_.page_size;
+                if (in_grid) {
+                    highlight_index_ = std::min(highlight_index_ + 8, candidates_.size() - 1);
+                } else {
+                    highlight_index_ = (highlight_index_ + 1) % candidates_.size();
+                }
+                page_index_ = highlight_index_ / page_sz;
             }
             return build_action(true);
         }
     }
 
     // 3. Chinese punctuation mapping
-    if (is_punctuation_key(ascii)) {
+    if (is_chinese_punct_trigger(ascii)) {
+        last_key_was_digit_ = false;
+        if (buffer_.empty()) {
+            if (!chinese_punctuation_) {
+                return build_action(false);
+            }
+            if (config_.smart_number_punctuation && effective_after_digit && (ascii == '.' || ascii == ':')) {
+                return build_action(false);
+            }
+        }
         std::string commit;
         if (!buffer_.empty()) {
             commit = commit_selected_or_clear();
         }
-        commit += map_punctuation(ascii);
+        commit += chinese_punctuation_ ? map_punctuation(ascii) : std::string(1, ascii);
         return build_action(true, std::move(commit));
     }
 
+    if (!is_pure_modifier_key(vk, ascii)) {
+        last_key_was_digit_ = buffer_.empty() && ascii >= '0' && ascii <= '9';
+    }
     return build_action(false);
 }
 
@@ -282,6 +481,34 @@ void WubiEngine::query_candidates() {
     page_index_ = 0;
 
     if (buffer_.empty()) {
+        return;
+    }
+
+    if (buffer_[0] == 'z') {
+        if (buffer_.size() == 1) {
+            return;
+        }
+        if (buffer_[1] == 'v') {
+            if (aux_dict_ && config_.enable_emoji) {
+                const std::string_view q = std::string_view(buffer_).substr(2);
+                const auto hits =
+                    (q.empty() && !aux_dict_->emoji_categories().empty())
+                        ? aux_dict_->lookup_emoji_by_category(emoji_category_, 400)
+                        : aux_dict_->lookup_emoji(q, 400);
+                candidates_.reserve(hits.size());
+                for (const auto& h : hits) {
+                    candidates_.push_back(Candidate{h.text, h.hint, false, h.weight});
+                }
+            }
+            return;
+        }
+        if (aux_dict_ && config_.enable_z_pinyin) {
+            const auto hits = aux_dict_->lookup_pinyin(std::string_view(buffer_).substr(1), dict_, 45);
+            candidates_.reserve(hits.size());
+            for (const auto& h : hits) {
+                candidates_.push_back(Candidate{h.text, h.hint, false, h.weight});
+            }
+        }
         return;
     }
 
@@ -370,6 +597,7 @@ std::string WubiEngine::commit_selected_or_clear() {
     candidates_.clear();
     highlight_index_ = 0;
     page_index_ = 0;
+    emoji_category_ = 0;
     return commit;
 }
 
@@ -388,6 +616,11 @@ std::string WubiEngine::map_punctuation(char ascii) {
     case '\\': return "、";
     case '[': return "【";
     case ']': return "】";
+    case '^': return "……";
+    case '_': return "——";
+    case '~': return "～";
+    case '`': return "·";
+    case '$': return "￥";
     case '"': {
         double_quote_open_ = !double_quote_open_;
         return double_quote_open_ ? "“" : "”";
@@ -402,6 +635,7 @@ std::string WubiEngine::map_punctuation(char ascii) {
 }
 
 KeyAction WubiEngine::build_action(bool consumed, std::string commit_text, std::string toast) const {
+    const size_t page_sz = effective_page_size();
     KeyAction act;
     act.consumed = consumed;
     act.commit_text = std::move(commit_text);
@@ -410,12 +644,15 @@ KeyAction WubiEngine::build_action(bool consumed, std::string commit_text, std::
     act.page_index = page_index_;
     act.total_pages = candidates_.empty()
                           ? 0
-                          : (candidates_.size() + config_.page_size - 1) / config_.page_size;
+                          : (candidates_.size() + page_sz - 1) / page_sz;
     act.chinese_mode = chinese_mode_;
+    act.chinese_punctuation = chinese_punctuation_;
+    act.is_emoji_grid = is_emoji_grid_mode();
+    act.emoji_category = emoji_category_;
     act.status_toast = std::move(toast);
 
-    const size_t start = page_index_ * config_.page_size;
-    const size_t end = std::min(start + config_.page_size, candidates_.size());
+    const size_t start = page_index_ * page_sz;
+    const size_t end = std::min(start + page_sz, candidates_.size());
     for (size_t i = start; i < end; ++i) {
         act.page_candidates.push_back(candidates_[i]);
     }

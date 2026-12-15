@@ -23,7 +23,8 @@ extern HMODULE g_hInst;
 class TextService final : public ITfTextInputProcessorEx,
                           public ITfThreadMgrEventSink,
                           public ITfKeyEventSink,
-                          public ITfCompositionSink {
+                          public ITfCompositionSink,
+                          public ITfTextEditSink {
 public:
     TextService();
     ~TextService();
@@ -58,18 +59,27 @@ public:
     // ITfCompositionSink
     STDMETHODIMP OnCompositionTerminated(TfEditCookie ecWrite, ITfComposition* pComposition) override;
 
+    // ITfTextEditSink
+    STDMETHODIMP OnEndEdit(ITfContext* pic, TfEditCookie ecReadOnly, ITfEditRecord* pEditRecord) override;
+
     // Composition helpers used by EditSession
     void apply_edit(TfEditCookie ec, ITfContext* pic, const ipc::Response& resp);
-    void end_composition_only(TfEditCookie ec, ITfContext* pic);
+    void end_composition_only(TfEditCookie ec, ITfContext* pic, bool clear_text = true);
 
 private:
     bool init_thread_mgr_sink();
     void uninit_thread_mgr_sink();
     bool init_key_event_sink();
     void uninit_key_event_sink();
+    void advise_text_edit_sink(ITfContext* pic);
+    void unadvise_text_edit_sink();
+    void refresh_cached_input_scope(ITfContext* pic);
+    void clear_cached_input_scope();
+    void release_composition();
 
+    bool is_context_disabled_or_password(ITfContext* pic) const;
     void sync_live_mode(bool allow_ipc_fallback);
-    void request_end_composition_async(ITfContext* pic);
+    void request_end_composition_async(ITfContext* pic, bool clear_text = true);
     char translate_vk_ascii(WPARAM vk, LPARAM lParam) const;
     bool predict_eat_key(WPARAM vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock) const;
 
@@ -78,12 +88,24 @@ private:
     TfClientId client_id_ = TF_CLIENTID_NULL;
     DWORD thread_mgr_sink_cookie_ = TF_INVALID_COOKIE;
 
+    ITfContext* advised_context_ = nullptr;
+    DWORD text_edit_sink_cookie_ = TF_INVALID_COOKIE;
+
+    ITfContext* cached_scope_ctx_ = nullptr;
+    bool cached_scope_password_ = false;
+
     ITfComposition* composition_ = nullptr;
+    ITfContext* composition_context_ = nullptr;
     IpcClient ipc_;
     ipc::SharedModeReader shared_mode_;
 
     bool chinese_mode_ = true;
+    bool chinese_punct_ = true;
+    bool smart_num_punct_ = true;
+    uint32_t page_size_ = 5;
     bool has_composition_ = false;
+    bool last_key_was_digit_ = false;
+    bool in_edit_session_ = false;
 };
 
 } // namespace wubi::tsf

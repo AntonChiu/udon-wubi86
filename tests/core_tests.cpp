@@ -1,3 +1,4 @@
+#include "wubi/aux_dict.hpp"
 #include "wubi/dict_format.hpp"
 #include "wubi/encoder.hpp"
 #include "wubi/engine.hpp"
@@ -63,11 +64,14 @@ int main(int argc, char** argv) {
 
     // 1. Single-char stems & auto-encoding checks
     {
-        auto r1 = wubi::encode_phrase_86(dict, "愿力");
-        CHECK(r1.ok && r1.code == "drlt");
+        auto r1 = wubi::encode_phrase_86(dict, "哈基米");
+        CHECK(r1.ok && r1.code == "kaoy");
 
-        auto r2 = wubi::encode_phrase_86(dict, "淘天集团");
-        CHECK(r2.ok && r2.code == "igwl");
+        auto r2 = wubi::encode_phrase_86(dict, "乌冬五笔");
+        CHECK(r2.ok && r2.code == "qtgt");
+
+        auto r2b = wubi::encode_phrase_86(dict, "乌冬小助手");
+        CHECK(r2b.ok && r2b.code == "qtir");
 
         auto r3 = wubi::encode_phrase_86(dict, "中国");
         CHECK(r3.ok && r3.code == "khlg");
@@ -91,7 +95,7 @@ int main(int argc, char** argv) {
             }
         }
         CHECK(has_zhuangtailan);
-        std::cout << "[PASS] Auto-encoding & enriched default dict (愿力->drlt, 淘天集团->igwl, 状态栏->udsu)\n";
+        std::cout << "[PASS] Auto-encoding & enriched default dict (哈基米->kaoy, 乌冬五笔->qtgt, 状态栏->udsu)\n";
     }
 
     // 2. Custom phrase workflow + WubiEngine state machine
@@ -102,52 +106,52 @@ int main(int argc, char** argv) {
         wubi::UserDict user_dict;
         CHECK(user_dict.load(temp_user_file, dict, &err));
 
-        auto add1 = user_dict.add_phrase("愿力", "", dict);
-        CHECK(add1.ok && add1.final_code == "drlt");
+        auto add1 = user_dict.add_phrase("哈基米", "", dict);
+        CHECK(add1.ok && add1.final_code == "kaoy");
 
-        auto add2 = user_dict.add_phrase("淘天集团", "", dict);
-        CHECK(add2.ok && add2.final_code == "igwl");
+        auto add2 = user_dict.add_phrase("乌冬小助手", "", dict);
+        CHECK(add2.ok && add2.final_code == "qtir");
 
-        auto add3 = user_dict.add_phrase("淘天集团", "tt", dict);
-        CHECK(add3.ok && add3.final_code == "tt");
+        auto add3 = user_dict.add_phrase("哈基米", "hm", dict);
+        CHECK(add3.ok && add3.final_code == "hm");
 
         wubi::WubiEngine engine(dict, user_dict);
 
-        // drlt has "原图" in system dict, so "愿力" must be #1 and "原图" #2
-        auto act = type_seq(engine, "drlt");
+        // kaoy has "𠵢" in system dict, so "哈基米" must be #1 and "𠵢" #2
+        auto act = type_seq(engine, "kaoy");
         CHECK(act.consumed);
-        CHECK(act.preedit == "drlt");
+        CHECK(act.preedit == "kaoy");
         CHECK(act.page_candidates.size() >= 2);
-        CHECK(act.page_candidates[0].text == "愿力");
+        CHECK(act.page_candidates[0].text == "哈基米");
         CHECK(act.page_candidates[0].is_user_phrase);
-        CHECK(act.page_candidates[1].text == "原图");
+        CHECK(act.page_candidates[1].text == "𠵢");
 
-        // Space commits top candidate ("愿力")
+        // Space commits top candidate ("哈基米")
         auto space_act = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Space), ' ', false, false, false);
-        CHECK(space_act.consumed && space_act.commit_text == "愿力" && space_act.preedit.empty());
+        CHECK(space_act.consumed && space_act.commit_text == "哈基米" && space_act.preedit.empty());
 
-        // 5th-key auto-commit: drlt followed by g -> commits "愿力" and keeps "g"
-        type_seq(engine, "drlt");
+        // 5th-key auto-commit: kaoy followed by g -> commits "哈基米" and keeps "g"
+        type_seq(engine, "kaoy");
         auto fifth = engine.handle_key('G', 'g', false, false, false);
-        CHECK(fifth.consumed && fifth.commit_text == "愿力" && fifth.preedit == "g");
+        CHECK(fifth.consumed && fifth.commit_text == "哈基米" && fifth.preedit == "g");
         engine.reset_composition();
 
-        // igwl has no system entry -> 1 unique user phrase -> auto-commits immediately on 4th key 'l'!
-        // Also verify 3-code prefix "igw" suggests "淘天集团 ~l" before pressing 'l'!
-        auto igw = type_seq(engine, "igw");
-        CHECK(igw.preedit == "igw" && igw.commit_text.empty());
-        CHECK(!igw.page_candidates.empty());
-        CHECK(igw.page_candidates[0].text == "淘天集团");
-        CHECK(igw.page_candidates[0].is_user_phrase);
-        CHECK(igw.page_candidates[0].code_hint == "~l");
+        // qtir has no system entry -> 1 unique user phrase -> auto-commits immediately on 4th key 'r'!
+        // Also verify 3-code prefix "qti" suggests "乌冬小助手 ~r" before pressing 'r'!
+        auto qti = type_seq(engine, "qti");
+        CHECK(qti.preedit == "qti" && qti.commit_text.empty());
+        CHECK(!qti.page_candidates.empty());
+        CHECK(qti.page_candidates[0].text == "乌冬小助手");
+        CHECK(qti.page_candidates[0].is_user_phrase);
+        CHECK(qti.page_candidates[0].code_hint == "~r");
 
-        auto l_act = engine.handle_key('L', 'l', false, false, false);
-        CHECK(l_act.consumed && l_act.commit_text == "淘天集团" && l_act.preedit.empty());
+        auto r_act = engine.handle_key('R', 'r', false, false, false);
+        CHECK(r_act.consumed && r_act.commit_text == "乌冬小助手" && r_act.preedit.empty());
 
-        // Space on prefix "igw" commits "淘天集团" directly
-        type_seq(engine, "igw");
-        auto igw_space = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Space), ' ', false, false, false);
-        CHECK(igw_space.consumed && igw_space.commit_text == "淘天集团" && igw_space.preedit.empty());
+        // Space on prefix "qti" commits "乌冬小助手" directly
+        type_seq(engine, "qti");
+        auto qti_space = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Space), ' ', false, false, false);
+        CHECK(qti_space.consumed && qti_space.commit_text == "乌冬小助手" && qti_space.preedit.empty());
 
         // Verify 1st-letter input keeps 1-code JianMa at #1 and lists 2-code completions
         auto g1 = type_seq(engine, "g");
@@ -156,16 +160,16 @@ int main(int argc, char** argv) {
         CHECK(g1.page_candidates[1].code_hint.size() == 2 && g1.page_candidates[1].code_hint[0] == '~');
         engine.reset_composition();
 
-        auto t1 = type_seq(engine, "t");
-        CHECK(!t1.page_candidates.empty() && t1.page_candidates[0].code_hint.empty());
-        bool found_tt_user = false;
-        for (const auto& c : t1.page_candidates) {
-            if (c.text == "淘天集团" && c.code_hint == "~t" && c.is_user_phrase) {
-                found_tt_user = true;
+        auto h1 = type_seq(engine, "h");
+        CHECK(!h1.page_candidates.empty() && h1.page_candidates[0].code_hint.empty());
+        bool found_hm_user = false;
+        for (const auto& c : h1.page_candidates) {
+            if (c.text == "哈基米" && c.code_hint == "~m" && c.is_user_phrase) {
+                found_hm_user = true;
                 break;
             }
         }
-        CHECK(found_tt_user);
+        CHECK(found_hm_user);
         engine.reset_composition();
 
         // Verify exact JianMa matches always precede prefix completions (e.g. "kh" exact vs "kh..." prefix)
@@ -173,26 +177,26 @@ int main(int argc, char** argv) {
         CHECK(!kh.page_candidates.empty() && kh.page_candidates[0].code_hint.empty());
         engine.reset_composition();
 
-        // Verify 3-code prefix "drl" includes "愿力 ~t"
-        auto drl = type_seq(engine, "drl");
-        bool found_yuanli_prefix = false;
-        for (const auto& c : drl.page_candidates) {
-            if (c.text == "愿力" && c.code_hint == "~t" && c.is_user_phrase) {
-                found_yuanli_prefix = true;
+        // Verify 3-code prefix "kao" includes "哈基米 ~y"
+        auto kao = type_seq(engine, "kao");
+        bool found_hajimi_prefix = false;
+        for (const auto& c : kao.page_candidates) {
+            if (c.text == "哈基米" && c.code_hint == "~y" && c.is_user_phrase) {
+                found_hajimi_prefix = true;
                 break;
             }
         }
-        CHECK(found_yuanli_prefix);
+        CHECK(found_hajimi_prefix);
         engine.reset_composition();
 
-        // Custom override code "tt"
-        auto tt_act = type_seq(engine, "tt");
-        CHECK(tt_act.preedit == "tt");
-        CHECK(!tt_act.page_candidates.empty() && tt_act.page_candidates[0].text == "淘天集团");
+        // Custom override code "hm"
+        auto hm_act = type_seq(engine, "hm");
+        CHECK(hm_act.preedit == "hm");
+        CHECK(!hm_act.page_candidates.empty() && hm_act.page_candidates[0].text == "哈基米");
         engine.reset_composition();
 
         // z wildcard lookup
-        auto z_act = type_seq(engine, "drlz");
+        auto z_act = type_seq(engine, "kaoz");
         CHECK(!z_act.page_candidates.empty());
         CHECK(!z_act.page_candidates[0].code_hint.empty());
         engine.reset_composition();
@@ -207,10 +211,10 @@ int main(int argc, char** argv) {
         CHECK(!shift_idle.consumed);
 
         // Shift + letter while composing commits top candidate + uppercase letter
-        type_seq(engine, "drlt");
+        type_seq(engine, "kaoy");
         CHECK(engine.should_eat_key('A', 'A', true, false, false, false));
         auto shift_comp = engine.handle_key('A', 'A', true, false, false, false);
-        CHECK(shift_comp.consumed && shift_comp.commit_text == "愿力A" && shift_comp.preedit.empty());
+        CHECK(shift_comp.consumed && shift_comp.commit_text == "哈基米A" && shift_comp.preedit.empty());
 
         // Shift + punctuation maps to Chinese punctuation when CapsLock is off
         auto bang = engine.handle_key('1', '!', true, false, false, false);
@@ -228,19 +232,224 @@ int main(int argc, char** argv) {
         auto eng_a = engine.handle_key('A', 'a', false, false, false);
         CHECK(!eng_a.consumed);
 
-        std::cout << "[PASS] Engine custom phrases, 4-code unique auto-commit, 5th-key auto-commit, Shift/CapsLock, wildcard & punctuation\n";
+        // Toggle back to Chinese mode for extended punctuation, smart digit, focus, paging & aux tests
+        auto toggle_back = engine.toggle_mode();
+        CHECK(toggle_back.chinese_mode && toggle_back.status_toast == "中");
+
+        // Extended Chinese punctuations
+        CHECK(wubi::is_chinese_punct_trigger('^'));
+        CHECK(wubi::is_chinese_punct_trigger('_'));
+        CHECK(wubi::is_chinese_punct_trigger('~'));
+        CHECK(wubi::is_chinese_punct_trigger('`'));
+        CHECK(wubi::is_chinese_punct_trigger('$'));
+        CHECK(!wubi::is_chinese_punct_trigger('a'));
+
+        CHECK(engine.handle_key('6', '^', true, false, false).commit_text == "……");
+        CHECK(engine.handle_key(0xBD, '_', true, false, false).commit_text == "——");
+        CHECK(engine.handle_key(0xC0, '~', true, false, false).commit_text == "～");
+        CHECK(engine.handle_key(0xC0, '`', false, false, false).commit_text == "·");
+        CHECK(engine.handle_key('4', '$', true, false, false).commit_text == "￥");
+
+        // Punctuation mode toggle via Ctrl + . and toggle_punctuation()
+        CHECK(engine.is_chinese_punctuation());
+        CHECK(engine.should_eat_key(0xBE, 0, false, true, false));
+        auto tp1 = engine.handle_key(0xBE, 0, false, true, false);
+        CHECK(tp1.consumed && !engine.is_chinese_punctuation() && !tp1.chinese_punctuation && tp1.status_toast == ".");
+        CHECK(!engine.should_eat_key(0xBE, '.', false, false, false));
+        CHECK(!engine.handle_key(0xBE, '.', false, false, false).consumed);
+        CHECK(!engine.handle_key(0xBC, ',', false, false, false).consumed);
+
+        // While composing in English punctuation mode, punctuation commits top candidate + half-width punct
+        type_seq(engine, "kaoy");
+        auto eng_punct_comp = engine.handle_key(0xBC, ',', false, false, false);
+        CHECK(eng_punct_comp.consumed && eng_punct_comp.commit_text == "哈基米,");
+
+        // Ctrl + '.' (by ascii) toggles back to Chinese punctuation
+        auto tp2 = engine.handle_key(0, '.', false, true, false);
+        CHECK(tp2.consumed && engine.is_chinese_punctuation() && tp2.chinese_punctuation && tp2.status_toast == "。");
+        CHECK(engine.handle_key(0xBE, '.', false, false, false).commit_text == "。");
+
+        // Smart number punctuation: 3.14 and 12:30 pass through half-width
+        CHECK(!engine.handle_key('3', '3', false, false, false).consumed);
+        CHECK(!engine.should_eat_key(0xBE, '.', false, false, false));
+        CHECK(!engine.handle_key(0xBE, '.', false, false, false).consumed);
+        CHECK(!engine.handle_key('1', '1', false, false, false).consumed);
+        CHECK(!engine.handle_key('4', '4', false, false, false).consumed);
+        CHECK(!engine.handle_key(' ', ' ', false, false, false).consumed);
+        auto normal_dot = engine.handle_key(0xBE, '.', false, false, false);
+        CHECK(normal_dot.consumed && normal_dot.commit_text == "。");
+
+        CHECK(!engine.handle_key('1', '1', false, false, false).consumed);
+        CHECK(!engine.handle_key('2', '2', false, false, false).consumed);
+        // Pure Shift keydown between '2' and ':' must not clear digit context
+        CHECK(!engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Shift), 0, true, false, false).consumed);
+        CHECK(!engine.should_eat_key(0xBA, ':', true, false, false));
+        CHECK(!engine.handle_key(0xBA, ':', true, false, false).consumed);
+        // Explicit after_digit parameter works too
+        CHECK(!engine.should_eat_key(0xBA, ':', true, false, false, false, true));
+        CHECK(!engine.handle_key(0xBA, ':', true, false, false, false, true).consumed);
+        CHECK(!engine.handle_key(' ', ' ', false, false, false).consumed);
+        auto normal_colon = engine.handle_key(0xBA, ':', true, false, false);
+        CHECK(normal_colon.consumed && normal_colon.commit_text == "：");
+
+        // on_focus_lost resets quote parity, digit context, and composition
+        CHECK(engine.handle_key(0xDE, '"', true, false, false).commit_text == "“");
+        type_seq(engine, "kaoy");
+        CHECK(engine.has_composition());
+        engine.on_focus_lost();
+        CHECK(!engine.has_composition());
+        CHECK(engine.handle_key(0xDE, '"', true, false, false).commit_text == "“");
+        CHECK(!engine.handle_key('3', '3', false, false, false).consumed);
+        engine.on_focus_lost();
+        CHECK(engine.handle_key(0xBE, '.', false, false, false).commit_text == "。");
+
+        // Programmatic flip_page & select_candidate
+        auto g_page0 = type_seq(engine, "g");
+        CHECK(g_page0.total_pages >= 2);
+        CHECK(g_page0.page_index == 0);
+        auto g_page1 = engine.flip_page(1);
+        CHECK(g_page1.consumed && g_page1.page_index == 1 && !g_page1.page_candidates.empty());
+        const std::string expected_p1_c0 = g_page1.page_candidates[0].text;
+        CHECK(engine.flip_page(100).page_index == g_page0.total_pages - 1);
+        CHECK(engine.flip_page(-100).page_index == 0);
+        engine.flip_page(1);
+        auto sel_p1 = engine.select_candidate(0);
+        CHECK(sel_p1.consumed && sel_p1.commit_text == expected_p1_c0 && !engine.has_composition());
+
+        // toggle_mode while composing commits raw letters and switches to English mode
+        type_seq(engine, "se");
+        CHECK(engine.has_composition());
+        auto shift_raw = engine.toggle_mode();
+        CHECK(shift_raw.consumed && !shift_raw.chinese_mode && shift_raw.commit_text == "se" &&
+              shift_raw.preedit.empty() && !engine.has_composition());
+        auto back_cn = engine.toggle_mode();
+        CHECK(back_cn.consumed && back_cn.chinese_mode && back_cn.preedit.empty());
+
+        std::cout << "[PASS] Engine custom phrases, 4-code unique auto-commit, 5th-key auto-commit, Shift/CapsLock, wildcard, smart punct & paging\n";
+    }
+
+    // 2b. AuxDict: leading 'z' Pinyin reverse lookup & 'zv' Emoji lookup
+    {
+        const auto data_dir = dict_path.parent_path();
+        const auto pinyin_path = data_dir / "pinyin.txt";
+        const auto emoji_path = data_dir / "emoji.txt";
+
+        wubi::AuxDict aux_dict;
+        CHECK(aux_dict.load_pinyin(pinyin_path, &err));
+        CHECK(aux_dict.load_emoji(emoji_path, &err));
+        CHECK(aux_dict.has_pinyin());
+        CHECK(aux_dict.has_emoji());
+
+        wubi::UserDict user_dict;
+        CHECK(user_dict.load(temp_user_file, dict, &err));
+        wubi::WubiEngine engine(dict, user_dict, wubi::EngineConfig{}, &aux_dict);
+
+        // 'z' alone does not auto-commit and shows 'z' preedit
+        auto z1 = type_seq(engine, "z");
+        CHECK(z1.consumed && z1.preedit == "z" && z1.commit_text.empty());
+        engine.reset_composition();
+
+        // 'zwo' -> '我' with stem hint
+        auto zwo = type_seq(engine, "zwo");
+        CHECK(zwo.consumed && zwo.preedit == "zwo" && zwo.commit_text.empty());
+        CHECK(!zwo.page_candidates.empty());
+        CHECK(zwo.page_candidates[0].text == "我");
+        const auto wo_stem = dict.lookup_stem(U'我');
+        CHECK(wo_stem.has_value());
+        CHECK(zwo.page_candidates[0].code_hint == "[" + std::string(*wo_stem) + "]");
+        CHECK(zwo.page_candidates[0].code_hint == "[trnt]");
+        engine.reset_composition();
+
+        // 'zzhong' -> >4 chars does NOT auto-commit, starts with '中' + stem hint
+        auto zzhong = type_seq(engine, "zzhong");
+        CHECK(zzhong.consumed && zzhong.preedit == "zzhong" && zzhong.commit_text.empty());
+        CHECK(!zzhong.page_candidates.empty());
+        CHECK(zzhong.page_candidates[0].text == "中");
+        const auto zhong_stem = dict.lookup_stem(U'中');
+        CHECK(zhong_stem.has_value());
+        CHECK(zzhong.page_candidates[0].code_hint == "[" + std::string(*zhong_stem) + "]");
+        auto zzhong_commit = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Space), ' ', false, false, false);
+        CHECK(zzhong_commit.consumed && zzhong_commit.commit_text == "中" && !engine.has_composition());
+
+        // 'zv' triggers 8x5 emoji grid with categories, 2D arrow nav, paging & selection
+        CHECK(aux_dict.emoji_categories().size() == 9);
+        auto zv = type_seq(engine, "zv");
+        CHECK(zv.consumed && zv.preedit == "zv" && zv.commit_text.empty() && zv.is_emoji_grid);
+        CHECK(!zv.page_candidates.empty() && zv.emoji_category == 0);
+
+        // Switch to Expressions category (idx 1, 67 emojis -> >= 2 pages of 40)
+        auto cat1 = engine.set_emoji_category(1);
+        CHECK(cat1.consumed && cat1.is_emoji_grid && cat1.emoji_category == 1);
+        CHECK(cat1.page_candidates.size() == 40 && cat1.total_pages >= 2);
+        auto down1 = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Down), 0, false, false, false);
+        CHECK(down1.consumed && down1.highlight_index == 8);
+        auto right1 = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Right), 0, false, false, false);
+        CHECK(right1.consumed && right1.highlight_index == 9);
+        auto up1 = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Up), 0, false, false, false);
+        CHECK(up1.consumed && up1.highlight_index == 1);
+        auto left1 = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Left), 0, false, false, false);
+        CHECK(left1.consumed && left1.highlight_index == 0);
+
+        auto zv_p1 = engine.flip_page(1);
+        CHECK(zv_p1.page_index == 1 && !zv_p1.page_candidates.empty());
+        const std::string p1_emoji = zv_p1.page_candidates[0].text;
+        engine.set_highlight_local(0);
+        auto zv_sel = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Space), ' ', false, false, false);
+        CHECK(zv_sel.consumed && zv_sel.commit_text == p1_emoji && !engine.has_composition());
+
+        // 'zv' cat 0 (热门) has 🍜; cat 6 (美食) has 🍲; Enter commits highlighted emoji cleanly
+        CHECK(!zv.page_candidates.empty());
+        bool top_has_udon = false;
+        for (const auto& c : zv.page_candidates) {
+            if (c.text == "🍜") {
+                top_has_udon = true;
+                break;
+            }
+        }
+        CHECK(top_has_udon);
+
+        type_seq(engine, "zv");
+        auto cat_food = engine.set_emoji_category(6);
+        bool has_hotpot = false;
+        for (const auto& c : cat_food.page_candidates) {
+            if (c.text == "🍲") {
+                has_hotpot = true;
+                break;
+            }
+        }
+        CHECK(has_hotpot);
+        auto zv_enter = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Return), '\r', false, false, false);
+        CHECK(zv_enter.consumed && !zv_enter.commit_text.empty() && !engine.has_composition());
+
+        // 'zvxiao' & 'zvsmile' return matching emojis and Space commits
+        auto zvxiao = type_seq(engine, "zvxiao");
+        CHECK(zvxiao.consumed && zvxiao.preedit == "zvxiao" && !zvxiao.page_candidates.empty());
+        auto zvxiao_space = engine.handle_key(static_cast<uint32_t>(wubi::KeyCode::Space), ' ', false, false, false);
+        CHECK(zvxiao_space.consumed && !zvxiao_space.commit_text.empty());
+
+        auto zvsmile = type_seq(engine, "zvsmile");
+        CHECK(zvsmile.consumed && zvsmile.preedit == "zvsmile" && !zvsmile.page_candidates.empty());
+        engine.reset_composition();
+
+        // Non-leading 'z' wildcard ('kaoz') still uses Wubi wildcard
+        auto kaoz = type_seq(engine, "kaoz");
+        CHECK(kaoz.consumed && kaoz.preedit == "kaoz" && !kaoz.page_candidates.empty());
+        CHECK(!kaoz.page_candidates[0].code_hint.empty() && kaoz.page_candidates[0].code_hint.rfind("kao", 0) == 0);
+        engine.reset_composition();
+
+        std::cout << "[PASS] AuxDict leading-z Pinyin reverse lookup, zv Emoji mode & non-leading wildcard\n";
     }
 
     // 3. Persistence reload
     {
         wubi::UserDict reloaded;
         CHECK(reloaded.load(temp_user_file, dict, &err));
-        const auto drlt_hits = reloaded.lookup("drlt");
-        CHECK(!drlt_hits.empty() && drlt_hits[0].phrase == "愿力");
-        const auto igwl_hits = reloaded.lookup("igwl");
-        CHECK(!igwl_hits.empty() && igwl_hits[0].phrase == "淘天集团");
-        const auto tt_hits = reloaded.lookup("tt");
-        CHECK(!tt_hits.empty() && tt_hits[0].phrase == "淘天集团" && tt_hits[0].custom_code);
+        const auto kaoy_hits = reloaded.lookup("kaoy");
+        CHECK(!kaoy_hits.empty() && kaoy_hits[0].phrase == "哈基米");
+        const auto qtir_hits = reloaded.lookup("qtir");
+        CHECK(!qtir_hits.empty() && qtir_hits[0].phrase == "乌冬小助手");
+        const auto hm_hits = reloaded.lookup("hm");
+        CHECK(!hm_hits.empty() && hm_hits[0].phrase == "哈基米" && hm_hits[0].custom_code);
         std::filesystem::remove(temp_user_file);
         std::cout << "[PASS] UserDict file persistence & reload\n";
     }

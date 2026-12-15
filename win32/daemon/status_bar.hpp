@@ -19,6 +19,8 @@ class StatusBarWindow {
 public:
     struct Callbacks {
         std::function<void()> on_toggle_mode;
+        std::function<void()> on_toggle_punct;
+        std::function<void()> on_open_emoji;
         std::function<void()> on_quick_add;
         std::function<void()> on_open_manager;
         std::function<void(POINT)> on_context_menu;
@@ -35,6 +37,7 @@ public:
     bool is_visible() const noexcept;
     void set_chinese_mode(bool chinese_mode);
     void set_caps_lock(bool caps_lock);
+    void set_chinese_punctuation(bool chinese_punct);
 
     HWND hwnd() const noexcept { return hwnd_; }
 
@@ -63,6 +66,7 @@ private:
 
     bool chinese_mode_ = true;
     bool caps_lock_ = false;
+    bool chinese_punct_ = true;
     bool light_theme_ = true;
     bool acrylic_ok_ = false;
     int hover_btn_ = -1;
@@ -75,7 +79,7 @@ private:
     POINT drag_start_win_{};
 
     float dpi_scale_ = 1.0f;
-    int win_w_ = 188;
+    int win_w_ = 260;
     int win_h_ = 38;
 };
 

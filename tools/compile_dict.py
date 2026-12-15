@@ -277,8 +277,9 @@ def compile_wbdic(yaml_path: str, out_path: str, extra_dir: str | None = None) -
 
     # Self-checks
     checks = {
-        "愿力": "drlt",
-        "淘天集团": "igwl",
+        "哈基米": "kaoy",
+        "乌冬五笔": "qtgt",
+        "乌冬小助手": "qtir",
         "中国": "khlg",
         "计算机": "ytsm",
         "状态栏": "udsu",

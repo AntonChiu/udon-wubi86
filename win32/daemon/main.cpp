@@ -7,12 +7,17 @@
 #include <windows.h>
 #include <sddl.h>
 
+#ifdef _MSC_VER
+#pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+#endif
+
 #include "../common/ipc_protocol.hpp"
 #include "../common/paths.hpp"
 #include "../common/shared_mode.hpp"
 #include "candidate_window.hpp"
 #include "status_bar.hpp"
 #include "tray_and_manager.hpp"
+#include "wubi/aux_dict.hpp"
 #include "wubi/dict_format.hpp"
 #include "wubi/engine.hpp"
 #include "wubi/user_dict.hpp"
@@ -32,6 +37,7 @@ constexpr wchar_t kShowManagerBroadcast[] = L"UdonWubi86_ShowManagerMsg";
 
 struct DaemonState {
     wubi::BinaryDict dict;
+    wubi::AuxDict aux_dict;
     wubi::UserDict user_dict;
     std::unique_ptr<wubi::WubiEngine> engine;
     std::mutex mutex;
@@ -48,6 +54,7 @@ wubi::ipc::Response action_to_response(const wubi::KeyAction& act) {
     resp.ok = true;
     resp.consumed = act.consumed;
     resp.chinese_mode = act.chinese_mode;
+    resp.chinese_punctuation = act.chinese_punctuation;
     resp.commit_text = act.commit_text;
     resp.preedit = act.preedit;
     resp.page_index = static_cast<uint32_t>(act.page_index);
@@ -76,6 +83,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
     case MsgType::Ping: {
         const bool caps_lock = (req.modifiers & 8u) != 0;
         bool cm = true;
+        bool cp = true;
         bool hid_cand = false;
         {
             std::lock_guard<std::mutex> lk(state.mutex);
@@ -85,6 +93,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
                 hid_cand = true;
             }
             cm = state.engine->is_chinese_mode();
+            cp = state.engine->is_chinese_punctuation();
         }
         if (state.host_hwnd) {
             if (hid_cand) {
@@ -96,14 +105,17 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
         r.ok = true;
         r.chinese_mode = cm;
         r.caps_lock = caps_lock;
+        r.chinese_punctuation = cp;
         return r;
     }
     case MsgType::TipActivated: {
         const bool caps_lock = (req.modifiers & 8u) != 0;
         bool cm = true;
+        bool cp = true;
         {
             std::lock_guard<std::mutex> lk(state.mutex);
             cm = state.engine->is_chinese_mode();
+            cp = state.engine->is_chinese_punctuation();
         }
         if (state.host_hwnd) {
             PostMessageW(state.host_hwnd, wubi::win::WM_APP_TIP_ACTIVE, cm ? 1 : 0, caps_lock ? 1 : 0);
@@ -112,11 +124,12 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
         r.ok = true;
         r.chinese_mode = cm;
         r.caps_lock = caps_lock;
+        r.chinese_punctuation = cp;
         return r;
     }
     case MsgType::TipDeactivated: {
         std::lock_guard<std::mutex> lk(state.mutex);
-        state.engine->reset_composition(false);
+        state.engine->on_focus_lost();
         state.last_action = {};
         if (state.host_hwnd) {
             PostMessageW(state.host_hwnd, wubi::win::WM_APP_HIDE_CAND, 0, 0);
@@ -125,6 +138,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
         wubi::ipc::Response r;
         r.ok = true;
         r.chinese_mode = state.engine->is_chinese_mode();
+        r.chinese_punctuation = state.engine->is_chinese_punctuation();
         return r;
     }
     case MsgType::UpdateCaret: {
@@ -139,7 +153,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
     }
     case MsgType::FocusLost: {
         std::lock_guard<std::mutex> lk(state.mutex);
-        state.engine->reset_composition(false);
+        state.engine->on_focus_lost();
         state.last_action = {};
         if (state.host_hwnd) {
             PostMessageW(state.host_hwnd, wubi::win::WM_APP_HIDE_CAND, 0, 0);
@@ -148,7 +162,51 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
         wubi::ipc::Response r;
         r.ok = true;
         r.chinese_mode = state.engine->is_chinese_mode();
+        r.chinese_punctuation = state.engine->is_chinese_punctuation();
         return r;
+    }
+    case MsgType::TogglePunctuation: {
+        const bool caps_lock = (req.modifiers & 8u) != 0;
+        wubi::KeyAction act;
+        {
+            std::lock_guard<std::mutex> lk(state.mutex);
+            if (req.caret_x != 0 || req.caret_y != 0) {
+                state.caret_x = req.caret_x;
+                state.caret_y = req.caret_y;
+                state.caret_h = req.caret_h > 0 ? req.caret_h : 22;
+            }
+            act = state.engine->toggle_punctuation();
+            state.last_action = act;
+            post_candidate_update(state, act);
+            if (state.host_hwnd) {
+                PostMessageW(state.host_hwnd, wubi::win::WM_APP_SYNC_MODE,
+                             act.chinese_mode ? 1 : 0, caps_lock ? 1 : 0);
+            }
+        }
+        return action_to_response(act);
+    }
+    case MsgType::ResetComposition: {
+        std::lock_guard<std::mutex> lk(state.mutex);
+        state.engine->reset_composition(false);
+        state.last_action = {};
+        if (state.host_hwnd) {
+            PostMessageW(state.host_hwnd, wubi::win::WM_APP_HIDE_CAND, 0, 0);
+        }
+        wubi::ipc::Response r;
+        r.ok = true;
+        r.chinese_mode = state.engine->is_chinese_mode();
+        r.chinese_punctuation = state.engine->is_chinese_punctuation();
+        return r;
+    }
+    case MsgType::FlipPage: {
+        wubi::KeyAction act;
+        {
+            std::lock_guard<std::mutex> lk(state.mutex);
+            act = state.engine->flip_page(req.caret_x);
+            state.last_action = act;
+            post_candidate_update(state, act);
+        }
+        return action_to_response(act);
     }
     case MsgType::ToggleMode: {
         const bool caps_lock = (req.modifiers & 8u) != 0;
@@ -175,6 +233,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
         const bool ctrl = (req.modifiers & 2u) != 0;
         const bool alt = (req.modifiers & 4u) != 0;
         const bool caps_lock = (req.modifiers & 8u) != 0;
+        const bool after_digit = (req.modifiers & 16u) != 0;
         wubi::KeyAction act;
         {
             std::lock_guard<std::mutex> lk(state.mutex);
@@ -183,7 +242,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
                 state.caret_y = req.caret_y;
                 state.caret_h = req.caret_h > 0 ? req.caret_h : 22;
             }
-            act = state.engine->handle_key(req.vk, req.ascii, shift, ctrl, alt, caps_lock);
+            act = state.engine->handle_key(req.vk, req.ascii, shift, ctrl, alt, caps_lock, after_digit);
             state.last_action = act;
             if (act.consumed) {
                 post_candidate_update(state, act);
@@ -245,12 +304,13 @@ void serve_pipe_client(HANDLE hPipe, DaemonState* state) {
     if (ReadFile(hPipe, buf, sizeof(buf), &read_bytes, nullptr) && read_bytes > 0) {
         wubi::ipc::Request req;
         wubi::ipc::Response resp;
-        if (wubi::ipc::deserialize_request(buf, read_bytes, req)) {
+        uint32_t client_ver = wubi::ipc::kProtoVersion;
+        if (wubi::ipc::deserialize_request(buf, read_bytes, req, &client_ver)) {
             resp = handle_ipc_request(*state, req);
         } else {
             resp.ok = false;
         }
-        const auto wire = wubi::ipc::serialize_response(resp);
+        const auto wire = wubi::ipc::serialize_response(resp, client_ver);
         DWORD written = 0;
         WriteFile(hPipe, wire.data(), static_cast<DWORD>(wire.size()), &written, nullptr);
         FlushFileBuffers(hPipe);
@@ -343,15 +403,22 @@ int run_headless_smoke_test() {
     if (!state.user_dict.load(temp_user, state.dict, &err)) {
         return 3;
     }
-    state.engine = std::make_unique<wubi::WubiEngine>(state.dict, state.user_dict);
+    state.aux_dict.load_pinyin(wubi::win::resolve_aux_data_path(L"pinyin.txt"), nullptr);
+    state.aux_dict.load_emoji(wubi::win::resolve_aux_data_path(L"emoji.txt"), nullptr);
+    state.engine = std::make_unique<wubi::WubiEngine>(
+        state.dict, state.user_dict, wubi::EngineConfig{}, &state.aux_dict);
 
     constexpr wchar_t kSmokePipe[] = L"\\\\.\\pipe\\UdonWubi86_SmokeTest_IPC";
     std::thread server(pipe_server_loop, &state, kSmokePipe);
     Sleep(80);
 
-    bool passed = true;
+    int step = 0;
+    int fail_step = 0;
     auto check_resp = [&](bool cond) {
-        if (!cond) passed = false;
+        ++step;
+        if (!cond && fail_step == 0) {
+            fail_step = step;
+        }
     };
 
     wubi::ipc::Response resp;
@@ -359,66 +426,161 @@ int run_headless_smoke_test() {
     check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::TipActivated}, resp) && resp.ok);
     check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::TipDeactivated}, resp) && resp.ok);
 
-    // Add 愿力 and 淘天集团 via IPC
+    // Add 哈基米 and 乌冬小助手 via IPC
     {
         wubi::ipc::Request add1;
         add1.type = wubi::ipc::MsgType::AddPhrase;
-        add1.str1 = "愿力";
-        check_resp(pipe_roundtrip(kSmokePipe, add1, resp) && resp.ok && resp.info_text == "drlt");
+        add1.str1 = "哈基米";
+        check_resp(pipe_roundtrip(kSmokePipe, add1, resp) && resp.ok && resp.info_text == "kaoy");
 
         wubi::ipc::Request add2;
         add2.type = wubi::ipc::MsgType::AddPhrase;
-        add2.str1 = "淘天集团";
-        check_resp(pipe_roundtrip(kSmokePipe, add2, resp) && resp.ok && resp.info_text == "igwl");
+        add2.str1 = "乌冬小助手";
+        check_resp(pipe_roundtrip(kSmokePipe, add2, resp) && resp.ok && resp.info_text == "qtir");
     }
 
-    // Type drlt -> 愿力 is #1 candidate
-    for (char ch : std::string_view("drlt")) {
+    // Type kaoy -> 哈基米 is #1 candidate
+    for (char ch : std::string_view("kaoy")) {
         wubi::ipc::Request kr;
         kr.type = wubi::ipc::MsgType::KeyEvent;
         kr.vk = static_cast<uint32_t>(ch - 'a' + 'A');
         kr.ascii = ch;
         check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed);
     }
-    check_resp(resp.preedit == "drlt" && !resp.candidates.empty() && resp.candidates[0].text == "愿力");
+    check_resp(resp.preedit == "kaoy" && !resp.candidates.empty() && resp.candidates[0].text == "哈基米");
 
     // Reset focus
     check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::FocusLost}, resp));
 
-    // Type igw -> prefix completion suggests 淘天集团 with ~l
-    for (char ch : std::string_view("igw")) {
+    // Type qti -> prefix completion suggests 乌冬小助手 with ~r
+    for (char ch : std::string_view("qti")) {
         wubi::ipc::Request kr;
         kr.type = wubi::ipc::MsgType::KeyEvent;
         kr.vk = static_cast<uint32_t>(ch - 'a' + 'A');
         kr.ascii = ch;
         check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed);
     }
-    check_resp(resp.preedit == "igw" && !resp.candidates.empty() &&
-               resp.candidates[0].text == "淘天集团" && resp.candidates[0].code_hint == "~l");
+    check_resp(resp.preedit == "qti" && !resp.candidates.empty() &&
+               resp.candidates[0].text == "乌冬小助手" && resp.candidates[0].code_hint == "~r");
 
-    // Continue with 'l' -> auto-commits 淘天集团 on 4th key
+    // Continue with 'r' -> auto-commits 乌冬小助手 on 4th key
     {
         wubi::ipc::Request kr;
         kr.type = wubi::ipc::MsgType::KeyEvent;
-        kr.vk = 'L';
-        kr.ascii = 'l';
+        kr.vk = 'R';
+        kr.ascii = 'r';
         check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed);
     }
-    check_resp(resp.commit_text == "淘天集团" && resp.preedit.empty());
+    check_resp(resp.commit_text == "乌冬小助手" && resp.preedit.empty());
 
-    // Verify SharedModeWriter / SharedModeReader synchronization
+    // Verify TogglePunctuation
+    {
+        check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::TogglePunctuation}, resp) &&
+                   resp.ok && !resp.chinese_punctuation && resp.status_toast == ".");
+        check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::TogglePunctuation}, resp) &&
+                   resp.ok && resp.chinese_punctuation && resp.status_toast == "。");
+    }
+
+    // Verify ResetComposition
+    {
+        wubi::ipc::Request kr;
+        kr.type = wubi::ipc::MsgType::KeyEvent;
+        kr.vk = 'A';
+        kr.ascii = 'a';
+        check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed && resp.preedit == "a");
+        check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::ResetComposition}, resp) &&
+                   resp.ok && resp.preedit.empty());
+        std::lock_guard<std::mutex> lk(state.mutex);
+        check_resp(!state.engine->has_composition());
+    }
+
+    // Verify zwo pinyin lookup -> 我
+    {
+        for (char ch : std::string_view("zwo")) {
+            wubi::ipc::Request kr;
+            kr.type = wubi::ipc::MsgType::KeyEvent;
+            kr.vk = static_cast<uint32_t>(ch - 'a' + 'A');
+            kr.ascii = ch;
+            check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed);
+        }
+        check_resp(resp.preedit == "zwo" && !resp.candidates.empty() && resp.candidates[0].text == "我");
+        check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::FocusLost}, resp));
+    }
+
+    // Verify zv emoji lookup
+    {
+        for (char ch : std::string_view("zv")) {
+            wubi::ipc::Request kr;
+            kr.type = wubi::ipc::MsgType::KeyEvent;
+            kr.vk = static_cast<uint32_t>(ch - 'a' + 'A');
+            kr.ascii = ch;
+            check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed);
+        }
+        check_resp(resp.preedit == "zv" && !resp.candidates.empty());
+        check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::FocusLost}, resp));
+    }
+
+    // Verify SharedModeWriter / SharedModeReader synchronization (full snapshot + graceful close/reopen)
     {
         constexpr wchar_t kSmokeSharedMode[] = L"Local\\UdonWubi86_SmokeTest_ModeState";
         wubi::ipc::SharedModeWriter writer;
         wubi::ipc::SharedModeReader reader;
-        bool cm = false;
-        uint32_t seq = 0;
-        check_resp(writer.init(true, false, kSmokeSharedMode));
-        check_resp(reader.read(cm, seq, kSmokeSharedMode) && cm && seq == 1);
-        writer.update(false, true);
-        check_resp(reader.read(cm, seq, kSmokeSharedMode) && !cm && seq == 2);
+        wubi::ipc::SharedModeReader::ModeSnapshot snap;
+        check_resp(writer.init(true, false, true, true, 5, kSmokeSharedMode));
+        check_resp(reader.read_snapshot(snap, kSmokeSharedMode) &&
+                   snap.chinese_mode && !snap.caps_lock && snap.chinese_punct &&
+                   snap.smart_num_punct && snap.page_size == 5 && snap.seq == 1);
+        writer.update(false, true, false, false, 8);
+        check_resp(reader.read_snapshot(snap, kSmokeSharedMode) &&
+                   !snap.chinese_mode && snap.caps_lock && !snap.chinese_punct &&
+                   !snap.smart_num_punct && snap.page_size == 8 && snap.seq == 2);
+
+        // Simulate daemon exit & restart while client reader still holds old handle
+        writer.close();
+        check_resp(!reader.read_snapshot(snap, kSmokeSharedMode));
+        check_resp(writer.init(false, false, false, false, 7, kSmokeSharedMode));
+        check_resp(reader.read_snapshot(snap, kSmokeSharedMode) &&
+                   !snap.chinese_mode && !snap.caps_lock && !snap.chinese_punct &&
+                   !snap.smart_num_punct && snap.page_size == 7 && snap.seq == 1);
         reader.close();
         writer.close();
+    }
+
+    // Verify IPC v2 wire backward compatibility for already-loaded older TSF DLLs
+    {
+        auto send_v2_raw = [&](const wubi::ipc::Request& req_in, wubi::ipc::Response& resp_out, uint32_t& out_ver) -> bool {
+            std::vector<uint8_t> raw = wubi::ipc::serialize_request(req_in);
+            // Patch protocol version header from 3 -> 2
+            raw[0] = 2;
+            raw[1] = 0;
+            raw[2] = 0;
+            raw[3] = 0;
+            uint8_t resp_buf[8192]{};
+            DWORD read_bytes = 0;
+            if (!CallNamedPipeW(kSmokePipe, raw.data(), static_cast<DWORD>(raw.size()),
+                                resp_buf, sizeof(resp_buf), &read_bytes, 2000) ||
+                read_bytes < 4) {
+                return false;
+            }
+            out_ver = static_cast<uint32_t>(resp_buf[0]) |
+                      (static_cast<uint32_t>(resp_buf[1]) << 8) |
+                      (static_cast<uint32_t>(resp_buf[2]) << 16) |
+                      (static_cast<uint32_t>(resp_buf[3]) << 24);
+            return wubi::ipc::deserialize_response(resp_buf, read_bytes, resp_out);
+        };
+
+        uint32_t wire_ver = 0;
+        wubi::ipc::Response v2_resp;
+        check_resp(send_v2_raw(wubi::ipc::Request{wubi::ipc::MsgType::Ping}, v2_resp, wire_ver) &&
+                   wire_ver == 2 && v2_resp.ok);
+
+        wubi::ipc::Request kr;
+        kr.type = wubi::ipc::MsgType::KeyEvent;
+        kr.vk = 'G';
+        kr.ascii = 'g';
+        check_resp(send_v2_raw(kr, v2_resp, wire_ver) &&
+                   wire_ver == 2 && v2_resp.consumed && v2_resp.preedit == "g");
+        check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::FocusLost}, resp));
     }
 
     state.running.store(false);
@@ -427,7 +589,7 @@ int run_headless_smoke_test() {
     pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::Ping}, wake);
     server.join();
     std::filesystem::remove(temp_user);
-    return passed ? 0 : 1;
+    return fail_step;
 }
 
 } // namespace
@@ -446,7 +608,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     HANDLE hMutex = CreateMutexW(nullptr, TRUE, kSingleInstanceMutex);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (!background_only) {
-            HWND existing = FindWindowW(L"UdonWubi86_Host", L"UdonWubi86_DaemonHost");
+            HWND existing = FindWindowExW(HWND_MESSAGE, nullptr, L"UdonWubi86_Host", L"UdonWubi86_DaemonHost");
             if (existing) {
                 PostMessageW(existing, wubi::win::WM_APP_SHOW_MANAGER, 0, 0);
             }
@@ -468,7 +630,10 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
 
     const auto user_path = wubi::win::resolve_user_phrases_path();
     state.user_dict.load(user_path, state.dict, nullptr);
-    state.engine = std::make_unique<wubi::WubiEngine>(state.dict, state.user_dict);
+    state.aux_dict.load_pinyin(wubi::win::resolve_aux_data_path(L"pinyin.txt"), nullptr);
+    state.aux_dict.load_emoji(wubi::win::resolve_aux_data_path(L"emoji.txt"), nullptr);
+    state.engine = std::make_unique<wubi::WubiEngine>(
+        state.dict, state.user_dict, wubi::EngineConfig{}, &state.aux_dict);
 
     wubi::win::CandidateWindow cand_win;
     if (!cand_win.create(hInst)) {
@@ -479,7 +644,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
 
     wubi::win::StatusBarWindow status_bar;
     wubi::win::TrayAndManager tray_mgr(
-        hInst, state.dict, state.user_dict, *state.engine, state.mutex, cand_win, status_bar);
+        hInst, state.dict, state.user_dict, state.aux_dict, *state.engine, state.mutex, cand_win, status_bar);
     if (!status_bar.create(hInst, tray_mgr.status_bar_callbacks())) {
         MessageBoxW(nullptr, L"无法初始化悬浮输入法栏", L"乌冬五笔86", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);

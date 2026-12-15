@@ -16,6 +16,7 @@ endif()
 
 if(NOT WUBI_BUILD_TSF_ONLY)
     add_library(wubi_core STATIC
+        core/src/aux_dict.cpp
         core/src/dict_loader.cpp
         core/src/encoder.cpp
         core/src/user_dict.cpp
@@ -42,6 +43,7 @@ if(NOT WUBI_BUILD_TSF_ONLY)
             d2d1
             dwrite
             dwmapi
+            uxtheme
             comctl32
             advapi32
             shell32
@@ -82,6 +84,8 @@ if(WIN32 AND WUBI_BUILD_INSTALLER)
     target_link_libraries(UdonWubi86Setup PRIVATE
         cabinet
         comctl32
+        dwmapi
+        uxtheme
         shell32
         advapi32
         user32

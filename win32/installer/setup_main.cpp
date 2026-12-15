@@ -10,7 +10,15 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <tlhelp32.h>
+#include <uxtheme.h>
 
+#ifdef _MSC_VER
+#pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+#endif
+
+#include "../daemon/win11_theme.hpp"
+
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <cwctype>
@@ -44,6 +52,8 @@ enum CtrlIds {
     ID_PROGRESS = 1004,
     ID_STATUS = 1005,
     ID_LOG = 1006,
+    ID_LBL_HEAD = 1007,
+    ID_LBL_SUB = 1008,
 };
 
 struct PackedEntry {
@@ -184,23 +194,93 @@ bool load_and_unpack_payload(std::vector<PackedEntry>& entries, std::string& err
 }
 
 void kill_running_daemon() {
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return;
-    PROCESSENTRY32W pe{};
-    pe.dwSize = sizeof(pe);
-    if (Process32FirstW(snap, &pe)) {
-        do {
-            if (_wcsicmp(pe.szExeFile, L"Wubi86Daemon.exe") == 0) {
-                HANDLE hProc = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pe.th32ProcessID);
-                if (hProc) {
-                    TerminateProcess(hProc, 0);
-                    WaitForSingleObject(hProc, 2000);
-                    CloseHandle(hProc);
-                }
-            }
-        } while (Process32NextW(snap, &pe));
+    if (HWND host = FindWindowExW(HWND_MESSAGE, nullptr, L"UdonWubi86_Host", L"UdonWubi86_DaemonHost")) {
+        PostMessageW(host, WM_CLOSE, 0, 0);
     }
-    CloseHandle(snap);
+
+    std::vector<HANDLE> procs;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W pe{};
+        pe.dwSize = sizeof(pe);
+        if (Process32FirstW(snap, &pe)) {
+            do {
+                if (_wcsicmp(pe.szExeFile, L"Wubi86Daemon.exe") == 0) {
+                    HANDLE hProc = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pe.th32ProcessID);
+                    if (hProc) {
+                        procs.push_back(hProc);
+                    }
+                }
+            } while (Process32NextW(snap, &pe));
+        }
+        CloseHandle(snap);
+    }
+
+    if (!procs.empty()) {
+        const DWORD wait_count = static_cast<DWORD>(std::min<size_t>(procs.size(), MAXIMUM_WAIT_OBJECTS));
+        WaitForMultipleObjects(wait_count, procs.data(), TRUE, 1000);
+        for (HANDLE hProc : procs) {
+            if (WaitForSingleObject(hProc, 0) == WAIT_TIMEOUT) {
+                TerminateProcess(hProc, 0);
+                WaitForSingleObject(hProc, 2000);
+            }
+            CloseHandle(hProc);
+        }
+    }
+}
+
+bool launch_deelevated(const std::wstring& exe, const std::wstring& args, const std::wstring& work_dir) {
+    HWND shell = GetShellWindow();
+    if (!shell) {
+        return false;
+    }
+    DWORD shell_pid = 0;
+    GetWindowThreadProcessId(shell, &shell_pid);
+    if (shell_pid == 0) {
+        return false;
+    }
+    HANDLE shell_proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, shell_pid);
+    if (!shell_proc) {
+        return false;
+    }
+    HANDLE shell_token = nullptr;
+    HANDLE primary_token = nullptr;
+    bool launched = false;
+    if (OpenProcessToken(shell_proc, TOKEN_DUPLICATE, &shell_token)) {
+        if (DuplicateTokenEx(
+                shell_token,
+                TOKEN_QUERY | TOKEN_ASSIGN_PRIMARY | TOKEN_DUPLICATE | TOKEN_ADJUST_DEFAULT | TOKEN_ADJUST_SESSIONID,
+                nullptr,
+                SecurityImpersonation,
+                TokenPrimary,
+                &primary_token)) {
+            std::wstring cmd = L"\"" + exe + L"\"";
+            if (!args.empty()) {
+                cmd += L" " + args;
+            }
+            STARTUPINFOW si{};
+            si.cb = sizeof(si);
+            PROCESS_INFORMATION pi{};
+            if (CreateProcessWithTokenW(
+                    primary_token,
+                    LOGON_WITH_PROFILE,
+                    exe.c_str(),
+                    cmd.data(),
+                    0,
+                    nullptr,
+                    work_dir.empty() ? nullptr : work_dir.c_str(),
+                    &si,
+                    &pi)) {
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+                launched = true;
+            }
+            CloseHandle(primary_token);
+        }
+        CloseHandle(shell_token);
+    }
+    CloseHandle(shell_proc);
+    return launched;
 }
 
 bool run_hidden_process(const std::wstring& exe, const std::wstring& args, DWORD& exit_code) {
@@ -385,9 +465,40 @@ struct SetupWindowState {
     HWND btn_close = nullptr;
     HFONT font_title = nullptr;
     HFONT font_ui = nullptr;
+    HFONT font_small = nullptr;
+    HFONT font_mono = nullptr;
+    HICON brand_icon = nullptr;
+    HBRUSH brush_canvas = nullptr;
+    HBRUSH brush_card = nullptr;
+    HBRUSH brush_input = nullptr;
+    UINT dpi = 96;
+    bool light_theme = true;
+    wubi::win::FluentPalette pal{};
+    RECT card_rect{};
+    RECT log_frame_rect{};
     bool busy = false;
     bool already_installed = false;
 };
+
+void refresh_setup_theme(SetupWindowState* st) {
+    if (!st) return;
+    st->light_theme = wubi::win::is_windows_light_theme();
+    st->pal = wubi::win::get_fluent_palette(st->light_theme);
+    if (st->brush_canvas) DeleteObject(st->brush_canvas);
+    if (st->brush_card) DeleteObject(st->brush_card);
+    if (st->brush_input) DeleteObject(st->brush_input);
+    st->brush_canvas = CreateSolidBrush(st->pal.canvas_bg);
+    st->brush_card = CreateSolidBrush(st->pal.card_bg);
+    st->brush_input = CreateSolidBrush(st->pal.input_bg);
+    if (st->hwnd) {
+        wubi::win::apply_win11_window_frame(st->hwnd, !st->light_theme, st->pal.canvas_bg, st->pal.text);
+        InvalidateRect(st->hwnd, nullptr, TRUE);
+    }
+    if (st->progress) {
+        SendMessageW(st->progress, PBM_SETBARCOLOR, 0, static_cast<LPARAM>(st->pal.accent));
+        SendMessageW(st->progress, PBM_SETBKCOLOR, 0, static_cast<LPARAM>(st->pal.input_border));
+    }
+}
 
 void post_progress(HWND hwnd, int pct, const std::wstring& status) {
     if (!hwnd) return;
@@ -528,7 +639,9 @@ bool perform_install(HWND ui_hwnd, std::wstring& summary_out) {
     post_progress(ui_hwnd, 96, L"正在启动乌冬五笔86...");
     post_log(ui_hwnd, L"[6/6] 启动 Wubi86Daemon.exe...");
     const std::wstring daemon_exe = (install_dir / L"Wubi86Daemon.exe").wstring();
-    ShellExecuteW(nullptr, L"open", daemon_exe.c_str(), L"--background", install_dir.wstring().c_str(), SW_SHOWNORMAL);
+    if (!launch_deelevated(daemon_exe, L"--background", install_dir.wstring())) {
+        ShellExecuteW(nullptr, L"open", daemon_exe.c_str(), L"--background", install_dir.wstring().c_str(), SW_SHOWNORMAL);
+    }
 
     post_progress(ui_hwnd, 100, L"安装完成！");
     summary_out = L"安装成功！按 Win + Space 切换到「乌冬五笔86」即可打字。\r\n"
@@ -606,6 +719,75 @@ LRESULT CALLBACK setup_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
         st->hwnd = hwnd;
         return TRUE;
+    }
+    case WM_SETTINGCHANGE:
+        refresh_setup_theme(st);
+        return 0;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hwnd, &ps);
+        if (st) {
+            RECT rc{};
+            GetClientRect(hwnd, &rc);
+            FillRect(hdc, &rc, st->brush_canvas);
+            const int card_r = wubi::win::dpi_scale(10, st->dpi);
+            const int inp_r = wubi::win::dpi_scale(6, st->dpi);
+            wubi::win::draw_rounded_box(hdc, st->card_rect, card_r, st->pal.card_bg, st->pal.card_border);
+            wubi::win::draw_rounded_box(hdc, st->log_frame_rect, inp_r, st->pal.input_bg, st->pal.input_border);
+            if (st->brand_icon) {
+                DrawIconEx(hdc,
+                           wubi::win::dpi_scale(22, st->dpi),
+                           wubi::win::dpi_scale(18, st->dpi),
+                           st->brand_icon,
+                           wubi::win::dpi_scale(36, st->dpi),
+                           wubi::win::dpi_scale(36, st->dpi),
+                           0, nullptr, DI_NORMAL);
+            }
+        }
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
+    case WM_DRAWITEM: {
+        const auto* dis = reinterpret_cast<const DRAWITEMSTRUCT*>(lp);
+        if (st && dis && dis->CtlType == ODT_BUTTON) {
+            wubi::win::FluentBtnKind kind = wubi::win::FluentBtnKind::Secondary;
+            const int id = GetDlgCtrlID(dis->hwndItem);
+            if (id == ID_BTN_PRIMARY || (id == ID_BTN_CLOSE && dis->hwndItem == st->btn_primary)) {
+                kind = wubi::win::FluentBtnKind::Primary;
+            } else if (id == ID_BTN_UNINSTALL) {
+                kind = (dis->hwndItem == st->btn_primary)
+                           ? wubi::win::FluentBtnKind::Primary
+                           : wubi::win::FluentBtnKind::Danger;
+            }
+            wubi::win::draw_fluent_button(dis, st->pal, kind, wubi::win::dpi_scale(6, st->dpi));
+            return TRUE;
+        }
+        break;
+    }
+    case WM_CTLCOLORSTATIC: {
+        if (!st) break;
+        HDC hdc = reinterpret_cast<HDC>(wp);
+        HWND ctrl = reinterpret_cast<HWND>(lp);
+        const int cid = ctrl ? GetDlgCtrlID(ctrl) : 0;
+        if (cid == ID_LOG) {
+            SetBkMode(hdc, OPAQUE);
+            SetBkColor(hdc, st->pal.input_bg);
+            SetTextColor(hdc, st->pal.text);
+            return reinterpret_cast<LRESULT>(st->brush_input);
+        }
+        const bool on_canvas = (cid == ID_LBL_HEAD || cid == ID_LBL_SUB);
+        SetBkMode(hdc, OPAQUE);
+        SetBkColor(hdc, on_canvas ? st->pal.canvas_bg : st->pal.card_bg);
+        if (cid == ID_LBL_SUB) {
+            SetTextColor(hdc, st->pal.text_muted);
+        } else if (cid == ID_STATUS) {
+            SetTextColor(hdc, st->pal.accent_text);
+        } else {
+            SetTextColor(hdc, st->pal.text);
+        }
+        return reinterpret_cast<LRESULT>(on_canvas ? st->brush_canvas : st->brush_card);
     }
     case WM_COMMAND: {
         if (!st || st->busy) return 0;
@@ -748,42 +930,70 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
         std::filesystem::exists(get_install_dir() / L"Wubi86TSF_x64.dll", ec) ||
         std::filesystem::exists(get_install_dir().parent_path() / L"MoYunWubi86" / L"Wubi86TSF_x64.dll", ec);
 
-    st.font_title = CreateFontW(-20, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
-                                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
-    st.font_ui = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
-
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
+    wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = setup_wnd_proc;
     wc.hInstance = hInst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.hbrBackground = nullptr;
     wc.lpszClassName = kSetupClass;
     wc.hIcon = LoadIconW(hInst, MAKEINTRESOURCEW(100));
     if (!wc.hIcon) wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassExW(&wc);
 
+    POINT cur_pt{};
+    GetCursorPos(&cur_pt);
+    HMONITOR mon = MonitorFromPoint(cur_pt, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(mon, &mi);
+
+    const DWORD win_style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     const std::wstring title = std::wstring(kAppTitle) + L" v" + utf8_to_wide(UDON_VERSION);
     HWND hwnd = CreateWindowExW(
         0, kSetupClass, title.c_str(),
-        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        CW_USEDEFAULT, CW_USEDEFAULT, 520, 360,
+        win_style,
+        CW_USEDEFAULT, CW_USEDEFAULT, 540, 380,
         nullptr, nullptr, hInst, &st);
 
-    RECT wa{};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
-    SetWindowPos(hwnd, nullptr, (wa.left + wa.right - 520) / 2, (wa.top + wa.bottom - 360) / 2, 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER);
+    const UINT dpi = GetDpiForWindow(hwnd);
+    st.dpi = dpi ? dpi : 96;
+    auto S = [&st](int dip) { return wubi::win::dpi_scale(dip, st.dpi); };
+
+    RECT wr{0, 0, S(540), S(380)};
+    AdjustWindowRectExForDpi(&wr, win_style, FALSE, 0, st.dpi);
+    const int win_w = wr.right - wr.left;
+    const int win_h = wr.bottom - wr.top;
+    const int wx = mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - win_w) / 2;
+    const int wy = mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top - win_h) / 2;
+    SetWindowPos(hwnd, nullptr, wx, wy, win_w, win_h, SWP_NOZORDER);
+
+    st.font_title = CreateFontW(-S(19), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+                                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
+    st.font_ui = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
+    st.font_small = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
+    st.font_mono = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                               DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                               CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Consolas");
+    st.brand_icon = static_cast<HICON>(LoadImageW(
+        hInst, MAKEINTRESOURCEW(100), IMAGE_ICON, S(36), S(36), LR_DEFAULTCOLOR));
+
+    st.card_rect = RECT{S(18), S(70), S(522), S(362)};
+    st.log_frame_rect = RECT{S(34), S(136), S(506), S(296)};
 
     auto set_font = [](HWND c, HFONT f) { SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(f), TRUE); };
 
     HWND lbl_head = CreateWindowExW(
         0, L"STATIC",
         do_uninstall ? L"卸载 乌冬五笔86" : (st.already_installed ? L"升级 乌冬五笔86 (保留个人词库)" : L"安装 乌冬五笔86 输入法"),
-        WS_CHILD | WS_VISIBLE, 20, 16, 460, 28, hwnd, nullptr, hInst, nullptr);
+        WS_CHILD | WS_VISIBLE, S(68), S(15), S(450), S(26), hwnd,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_LBL_HEAD)), hInst, nullptr);
     set_font(lbl_head, st.font_title);
 
     const std::wstring sub = do_uninstall
@@ -791,43 +1001,46 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
                                  : (L"安装目录：" + get_install_dir().wstring());
     HWND lbl_sub = CreateWindowExW(
         0, L"STATIC", sub.c_str(),
-        WS_CHILD | WS_VISIBLE, 20, 50, 465, 22, hwnd, nullptr, hInst, nullptr);
-    set_font(lbl_sub, st.font_ui);
+        WS_CHILD | WS_VISIBLE | SS_PATHELLIPSIS, S(68), S(42), S(450), S(18), hwnd,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_LBL_SUB)), hInst, nullptr);
+    set_font(lbl_sub, st.font_small);
 
     st.lbl_status = CreateWindowExW(
         0, L"STATIC", L"准备就绪",
-        WS_CHILD | WS_VISIBLE, 20, 84, 465, 20, hwnd,
+        WS_CHILD | WS_VISIBLE, S(34), S(84), S(472), S(20), hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_STATUS)), hInst, nullptr);
     set_font(st.lbl_status, st.font_ui);
 
     st.progress = CreateWindowExW(
         0, PROGRESS_CLASSW, nullptr, WS_CHILD | WS_VISIBLE,
-        20, 108, 465, 18, hwnd,
+        S(34), S(110), S(472), S(12), hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_PROGRESS)), hInst, nullptr);
+    SetWindowTheme(st.progress, L"", L"");
     SendMessageW(st.progress, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
 
     st.edit_log = CreateWindowExW(
-        WS_EX_CLIENTEDGE, L"EDIT", L"",
+        0, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY,
-        20, 136, 465, 126, hwnd,
+        S(40), S(142), S(460), S(148), hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_LOG)), hInst, nullptr);
-    set_font(st.edit_log, st.font_ui);
+    set_font(st.edit_log, st.font_mono);
+    SendMessageW(st.edit_log, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(S(2), S(2)));
 
     if (do_uninstall) {
         st.btn_primary = CreateWindowExW(
-            0, L"BUTTON", L"开始卸载", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-            245, 274, 130, 34, hwnd,
+            0, L"BUTTON", L"开始卸载", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+            S(274), S(312), S(128), S(36), hwnd,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_BTN_UNINSTALL)), hInst, nullptr);
     } else {
         const wchar_t* btn_txt = st.already_installed ? L"一键升级" : L"立即安装";
         st.btn_primary = CreateWindowExW(
-            0, L"BUTTON", btn_txt, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-            245, 274, 130, 34, hwnd,
+            0, L"BUTTON", btn_txt, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+            S(274), S(312), S(128), S(36), hwnd,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_BTN_PRIMARY)), hInst, nullptr);
         if (st.already_installed) {
             st.btn_uninstall = CreateWindowExW(
-                0, L"BUTTON", L"卸载", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                20, 274, 88, 34, hwnd,
+                0, L"BUTTON", L"卸载", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+                S(34), S(312), S(88), S(36), hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_BTN_UNINSTALL)), hInst, nullptr);
             set_font(st.btn_uninstall, st.font_ui);
         }
@@ -835,23 +1048,38 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     set_font(st.btn_primary, st.font_ui);
 
     st.btn_close = CreateWindowExW(
-        0, L"BUTTON", L"关闭", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-        385, 274, 100, 34, hwnd,
+        0, L"BUTTON", L"关闭", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        S(412), S(312), S(94), S(36), hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_BTN_CLOSE)), hInst, nullptr);
     set_font(st.btn_close, st.font_ui);
 
+    refresh_setup_theme(&st);
     ShowWindow(hwnd, SW_SHOWNORMAL);
     UpdateWindow(hwnd);
 
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN && !st.busy && st.btn_primary) {
+            HWND focus = GetFocus();
+            if (!focus || (focus != st.btn_close && focus != st.btn_uninstall)) {
+                SendMessageW(hwnd, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(st.btn_primary), BN_CLICKED),
+                             reinterpret_cast<LPARAM>(st.btn_primary));
+                continue;
+            }
+        }
         if (!IsDialogMessageW(hwnd, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
 
+    if (st.brand_icon) DestroyIcon(st.brand_icon);
+    if (st.brush_canvas) DeleteObject(st.brush_canvas);
+    if (st.brush_card) DeleteObject(st.brush_card);
+    if (st.brush_input) DeleteObject(st.brush_input);
     DeleteObject(st.font_title);
     DeleteObject(st.font_ui);
+    DeleteObject(st.font_small);
+    DeleteObject(st.font_mono);
     return 0;
 }

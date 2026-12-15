@@ -50,8 +50,11 @@ jobs:
         run: |
           $v = "${{ steps.ver.outputs.version }}"
           .\dist\core_tests.exe .\dist\data\wubi86.wbdic
-          .\dist\Wubi86Daemon.exe --headless-smoke-test
-          & ".\dist\UdonWubi86-Setup-v$v.exe" --verify-payload
+          if ($LASTEXITCODE -ne 0) { throw "core_tests failed ($LASTEXITCODE)" }
+          $pSmoke = Start-Process -FilePath .\dist\Wubi86Daemon.exe -ArgumentList '--headless-smoke-test' -Wait -PassThru
+          if ($pSmoke.ExitCode -ne 0) { throw "Daemon smoke test failed ($($pSmoke.ExitCode))" }
+          $pPay = Start-Process -FilePath ".\dist\UdonWubi86-Setup-v$v.exe" -ArgumentList '--verify-payload' -Wait -PassThru
+          if ($pPay.ExitCode -ne 0) { throw "Setup payload verify failed ($($pPay.ExitCode))" }
 
       - name: Package portable zip
         shell: pwsh
@@ -61,7 +64,7 @@ jobs:
           Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path "$stage\data" | Out-Null
           Copy-Item dist\Wubi86Daemon.exe, dist\Wubi86TSF_x64.dll, dist\Wubi86TSF_x86.dll, dist\install.ps1, dist\uninstall.ps1, dist\install_tsf.bat, dist\uninstall_tsf.bat $stage
-          Copy-Item dist\data\wubi86.wbdic "$stage\data\wubi86.wbdic"
+          Copy-Item dist\data\wubi86.wbdic, dist\data\pinyin.txt, dist\data\emoji.txt "$stage\data\"
           Compress-Archive -Path "$stage\*" -DestinationPath "dist\UdonWubi86-Portable-v$v.zip" -Force
 
       - name: Publish GitHub Release

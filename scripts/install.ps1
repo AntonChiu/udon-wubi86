@@ -53,6 +53,12 @@ Copy-Item -Path (Join-Path $SourceDir "Wubi86Daemon.exe") -Destination (Join-Pat
 Copy-WithSafeDllSwap (Join-Path $SourceDir "Wubi86TSF_x64.dll") (Join-Path $InstallDir "Wubi86TSF_x64.dll")
 Copy-WithSafeDllSwap (Join-Path $SourceDir "Wubi86TSF_x86.dll") (Join-Path $InstallDir "Wubi86TSF_x86.dll")
 Copy-Item -Path (Join-Path $SourceDir "data\wubi86.wbdic") -Destination (Join-Path $DataDir "wubi86.wbdic") -Force
+foreach ($auxFile in @("pinyin.txt", "emoji.txt")) {
+    $auxSrc = Join-Path $SourceDir "data\$auxFile"
+    if (Test-Path $auxSrc) {
+        Copy-Item -Path $auxSrc -Destination (Join-Path $DataDir $auxFile) -Force
+    }
+}
 if (Test-Path (Join-Path $SourceDir "uninstall.ps1")) {
     Copy-Item -Path (Join-Path $SourceDir "uninstall.ps1") -Destination (Join-Path $InstallDir "uninstall.ps1") -Force
 }

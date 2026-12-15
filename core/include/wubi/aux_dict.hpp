@@ -1,0 +1,57 @@
+#pragma once
+
+#include "wubi/dict_format.hpp"
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace wubi {
+
+struct AuxHit {
+    std::string text;
+    std::string hint;
+    uint32_t weight = 0;
+};
+
+class AuxDict {
+public:
+    bool load_pinyin(const std::filesystem::path& path, std::string* error = nullptr);
+    bool load_emoji(const std::filesystem::path& path, std::string* error = nullptr);
+
+    bool has_pinyin() const noexcept { return !pinyin_entries_.empty(); }
+    bool has_emoji() const noexcept { return !emoji_entries_.empty(); }
+
+    // Lookup characters by exact or prefix pinyin (lowercase a..z).
+    // Returns hits with hint formatted as "[wubi_code]" when found in dict (via dict.lookup_stem), or empty if unavailable.
+    std::vector<AuxHit> lookup_pinyin(std::string_view query, const BinaryDict& dict, size_t max_results = 45) const;
+
+    // Lookup emojis: empty query returns popular emojis in file order;
+    // non-empty query matches keywords (exact keyword match first, then prefix match, then substring match).
+    // Returns hits with text = UTF-8 emoji, hint = short Chinese label.
+    std::vector<AuxHit> lookup_emoji(std::string_view query, size_t max_results = 45) const;
+
+    const std::vector<std::string>& emoji_categories() const noexcept { return emoji_categories_; }
+    std::vector<AuxHit> lookup_emoji_by_category(size_t cat_idx, size_t max_results = 200) const;
+
+private:
+    struct PinyinEntry {
+        std::string pinyin;
+        std::vector<std::string> chars;
+    };
+    struct EmojiEntry {
+        std::string emoji;
+        std::string label;
+        std::vector<std::string> keywords;
+        size_t category = 0;
+    };
+    std::vector<PinyinEntry> pinyin_entries_;
+    std::unordered_map<std::string, size_t> pinyin_index_;
+    std::vector<EmojiEntry> emoji_entries_;
+    std::vector<std::string> emoji_categories_;
+};
+
+} // namespace wubi

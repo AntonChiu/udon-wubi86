@@ -14,7 +14,7 @@ namespace wubi::win {
 namespace {
 
 constexpr wchar_t kStatusBarClass[] = L"UdonWubi86_StatusBar";
-constexpr float kBarDipW = 192.0f;
+constexpr float kBarDipW = 260.0f;
 constexpr float kBarDipH = 38.0f;
 
 struct BtnRect {
@@ -24,11 +24,13 @@ struct BtnRect {
     float bottom;
 };
 
-constexpr BtnRect kBtnRects[4] = {
-    {6.0f, 5.0f, 36.0f, 33.0f},   // 0: Udon bowl logo (drag / workbench)
-    {40.0f, 5.0f, 76.0f, 33.0f},  // 1: 中 / 英 / A (CapsLock)
-    {80.0f, 5.0f, 130.0f, 33.0f}, // 2: +词
-    {134.0f, 5.0f, 186.0f, 33.0f} // 3: 词库
+constexpr BtnRect kBtnRects[6] = {
+    {6.0f, 5.0f, 36.0f, 33.0f},    // 0: Udon bowl logo (drag / workbench)
+    {40.0f, 5.0f, 76.0f, 33.0f},   // 1: 中 / 英 / A (CapsLock)
+    {80.0f, 5.0f, 110.0f, 33.0f},  // 2: 。 / . (Chinese / ASCII punctuation)
+    {114.0f, 5.0f, 144.0f, 33.0f}, // 3: 😀 (Emoji grid picker)
+    {148.0f, 5.0f, 198.0f, 33.0f}, // 4: +词
+    {202.0f, 5.0f, 254.0f, 33.0f}  // 5: 词库
 };
 
 } // namespace
@@ -154,6 +156,15 @@ void StatusBarWindow::set_caps_lock(bool caps_lock) {
     }
 }
 
+void StatusBarWindow::set_chinese_punctuation(bool chinese_punct) {
+    if (chinese_punct_ != chinese_punct) {
+        chinese_punct_ = chinese_punct;
+        if (hwnd_ && IsWindowVisible(hwnd_)) {
+            InvalidateRect(hwnd_, nullptr, FALSE);
+        }
+    }
+}
+
 LRESULT CALLBACK StatusBarWindow::wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     StatusBarWindow* self = nullptr;
     if (msg == WM_NCCREATE) {
@@ -256,9 +267,13 @@ LRESULT StatusBarWindow::handle_msg(UINT msg, WPARAM wp, LPARAM lp) {
                 if (btn == release_hit) {
                     if (btn == 1 && callbacks_.on_toggle_mode) {
                         callbacks_.on_toggle_mode();
-                    } else if (btn == 2 && callbacks_.on_quick_add) {
+                    } else if (btn == 2 && callbacks_.on_toggle_punct) {
+                        callbacks_.on_toggle_punct();
+                    } else if (btn == 3 && callbacks_.on_open_emoji) {
+                        callbacks_.on_open_emoji();
+                    } else if (btn == 4 && callbacks_.on_quick_add) {
                         callbacks_.on_quick_add();
-                    } else if ((btn == 0 || btn == 3) && callbacks_.on_open_manager) {
+                    } else if ((btn == 0 || btn == 5) && callbacks_.on_open_manager) {
                         callbacks_.on_open_manager();
                     }
                 }
@@ -300,7 +315,7 @@ LRESULT StatusBarWindow::handle_msg(UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 int StatusBarWindow::hit_test_dip(float dip_x, float dip_y) const noexcept {
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 6; ++i) {
         const auto& r = kBtnRects[i];
         if (dip_x >= r.left && dip_x <= r.right && dip_y >= r.top && dip_y <= r.bottom) {
             return i;
@@ -347,6 +362,7 @@ void StatusBarWindow::load_initial_position() {
 
 void StatusBarWindow::save_position(int x, int y) const {
     const auto ini = resolve_ui_state_path();
+    ensure_ini_utf16le(ini);
     const std::wstring sx = std::to_wstring(x);
     const std::wstring sy = std::to_wstring(y);
     WritePrivateProfileStringW(L"StatusBar", L"PosX", sx.c_str(), ini.c_str());
@@ -503,15 +519,19 @@ void StatusBarWindow::render() {
         }
     }
 
-    // Buttons 1..3
-    const wchar_t* labels[4] = {
+    // Buttons 1..5
+    const wchar_t* punct_label = chinese_punct_ ? L"。" : L".";
+    const bool punct_active = chinese_mode_ && !caps_lock_;
+    const wchar_t* labels[6] = {
         L"",
         mode_label,
+        punct_label,
+        L"😀",
         L"+词",
         L"词库",
     };
 
-    for (int i = 1; i < 4; ++i) {
+    for (int i = 1; i < 6; ++i) {
         const auto& br = kBtnRects[i];
         const D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(
             D2D1::RectF(br.left, br.top, br.right, br.bottom), 6.0f, 6.0f);
@@ -525,6 +545,12 @@ void StatusBarWindow::render() {
                 render_target_->FillRoundedRectangle(
                     rr, hover_btn_ == 1 ? hover_brush.Get() : pill_bg_brush.Get());
             }
+        } else if (i == 2) {
+            if (hover_btn_ == 2 || pressed_btn_ == 2) {
+                render_target_->FillRoundedRectangle(rr, hover_brush.Get());
+            } else if (punct_active) {
+                render_target_->FillRoundedRectangle(rr, pill_bg_brush.Get());
+            }
         } else if (hover_btn_ == i || pressed_btn_ == i) {
             render_target_->FillRoundedRectangle(rr, hover_brush.Get());
         }
@@ -535,7 +561,13 @@ void StatusBarWindow::render() {
         ID2D1SolidColorBrush* fg = text_brush.Get();
         if (i == 1) {
             fg = (caps_lock_ || chinese_mode_) ? white_brush.Get() : text_brush.Get();
-        } else if (hover_btn_ != i) {
+        } else if (i == 2) {
+            if (!punct_active && hover_btn_ != 2) {
+                fg = muted_brush.Get();
+            } else {
+                fg = chinese_punct_ ? accent_brush.Get() : text_brush.Get();
+            }
+        } else if (hover_btn_ != i && i != 3) {
             fg = muted_brush.Get();
         }
 
@@ -544,7 +576,8 @@ void StatusBarWindow::render() {
             static_cast<UINT32>(wcslen(labels[i])),
             fmt_btn_.Get(),
             D2D1::RectF(br.left, br.top, br.right, br.bottom),
-            fg);
+            fg,
+            (i == 3) ? D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT : D2D1_DRAW_TEXT_OPTIONS_NONE);
     }
 
     const HRESULT hr = render_target_->EndDraw();

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wubi/aux_dict.hpp"
 #include "wubi/dict_format.hpp"
 #include "wubi/user_dict.hpp"
 
@@ -27,6 +28,9 @@ struct KeyAction {
     size_t total_candidates = 0;
     size_t highlight_index = 0;
     bool chinese_mode = true;
+    bool chinese_punctuation = true;
+    bool is_emoji_grid = false;
+    size_t emoji_category = 0;
     std::string status_toast;
 };
 
@@ -36,7 +40,13 @@ struct EngineConfig {
     bool auto_commit_on_5th_key = true;
     bool enable_prefix_completion = true;
     size_t prefix_completion_min_len = 1;
+    bool chinese_punctuation = true;
+    bool smart_number_punctuation = true;
+    bool enable_z_pinyin = true;
+    bool enable_emoji = true;
 };
+
+bool is_chinese_punct_trigger(char ascii) noexcept;
 
 // Cross-platform virtual key constants matching Windows VK_* values
 enum class KeyCode : uint32_t {
@@ -57,24 +67,51 @@ enum class KeyCode : uint32_t {
 
 class WubiEngine {
 public:
-    WubiEngine(const BinaryDict& dict, UserDict& user_dict, EngineConfig config = {});
+    WubiEngine(const BinaryDict& dict,
+               UserDict& user_dict,
+               EngineConfig config = {},
+               const AuxDict* aux_dict = nullptr);
 
-    KeyAction handle_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock = false);
+    void set_aux_dict(const AuxDict* aux) noexcept { aux_dict_ = aux; }
+
+    KeyAction handle_key(uint32_t vk,
+                         char ascii,
+                         bool shift,
+                         bool ctrl,
+                         bool alt,
+                         bool caps_lock = false,
+                         bool after_digit = false);
     KeyAction toggle_mode();
+    KeyAction toggle_punctuation();
     KeyAction reset_composition(bool commit_raw = false);
+    KeyAction on_focus_lost();
+    KeyAction select_candidate(size_t local_idx);
+    KeyAction flip_page(int delta);
+    void set_highlight_local(size_t local_idx);
+    KeyAction set_emoji_category(size_t cat_idx);
+    size_t emoji_category() const noexcept { return emoji_category_; }
+    bool is_emoji_grid_mode() const noexcept;
     void refresh_candidates();
 
     bool is_chinese_mode() const noexcept { return chinese_mode_; }
+    bool is_chinese_punctuation() const noexcept { return chinese_punctuation_; }
     bool has_composition() const noexcept { return !buffer_.empty(); }
     const std::string& preedit() const noexcept { return buffer_; }
     const EngineConfig& config() const noexcept { return config_; }
     void set_config(const EngineConfig& cfg);
 
     // Helper for TSF OnTestKeyDown: checks without mutating state
-    bool should_eat_key(uint32_t vk, char ascii, bool shift, bool ctrl, bool alt, bool caps_lock = false) const noexcept;
+    bool should_eat_key(uint32_t vk,
+                        char ascii,
+                        bool shift,
+                        bool ctrl,
+                        bool alt,
+                        bool caps_lock = false,
+                        bool after_digit = false) const noexcept;
 
 private:
     void query_candidates();
+    size_t effective_page_size() const noexcept;
     KeyAction build_action(bool consumed, std::string commit_text = {}, std::string toast = {}) const;
     std::string map_punctuation(char ascii);
     std::string commit_selected_or_clear();
@@ -82,15 +119,19 @@ private:
     const BinaryDict& dict_;
     UserDict& user_dict_;
     EngineConfig config_;
+    const AuxDict* aux_dict_ = nullptr;
 
     bool chinese_mode_ = true;
+    bool chinese_punctuation_ = true;
     bool double_quote_open_ = false;
     bool single_quote_open_ = false;
+    bool last_key_was_digit_ = false;
 
     std::string buffer_;
     std::vector<Candidate> candidates_;
     size_t highlight_index_ = 0;
     size_t page_index_ = 0;
+    size_t emoji_category_ = 0;
 };
 
 } // namespace wubi

@@ -8,7 +8,8 @@
 namespace wubi::ipc {
 
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\UdonWubi86_IPC";
-constexpr uint32_t kProtoVersion = 2;
+constexpr uint32_t kProtoVersionMin = 2;
+constexpr uint32_t kProtoVersion = 3;
 
 enum class MsgType : uint16_t {
     Ping = 1,
@@ -21,13 +22,16 @@ enum class MsgType : uint16_t {
     AddPhrase = 8,
     TipActivated = 9,
     TipDeactivated = 10,
+    TogglePunctuation = 11,
+    ResetComposition = 12,
+    FlipPage = 13,
 };
 
 struct Request {
     MsgType type = MsgType::Ping;
     uint32_t vk = 0;
     char ascii = 0;
-    uint8_t modifiers = 0; // bit0=shift, bit1=ctrl, bit2=alt, bit3=caps_lock
+    uint8_t modifiers = 0; // bit0=shift, bit1=ctrl, bit2=alt, bit3=caps_lock, bit4=after_digit
     int32_t caret_x = 0;
     int32_t caret_y = 0;
     int32_t caret_h = 20;
@@ -46,6 +50,7 @@ struct Response {
     bool consumed = false;
     bool chinese_mode = true;
     bool caps_lock = false;
+    bool chinese_punctuation = true;
     std::string commit_text;
     std::string preedit;
     uint32_t page_index = 0;
@@ -141,13 +146,16 @@ inline std::vector<uint8_t> serialize_request(const Request& req) {
     return buf;
 }
 
-inline bool deserialize_request(const uint8_t* data, size_t len, Request& req) {
+inline bool deserialize_request(const uint8_t* data, size_t len, Request& req, uint32_t* out_version) {
     const uint8_t* p = data;
     const uint8_t* end = data + len;
     uint32_t ver = 0;
     uint16_t type = 0;
     uint8_t ascii = 0;
-    if (!detail::read_u32(p, end, ver) || ver != kProtoVersion) return false;
+    if (!detail::read_u32(p, end, ver) || ver < kProtoVersionMin || ver > kProtoVersion) return false;
+    if (out_version) {
+        *out_version = ver;
+    }
     if (!detail::read_u16(p, end, type)) return false;
     req.type = static_cast<MsgType>(type);
     if (!detail::read_u32(p, end, req.vk)) return false;
@@ -162,14 +170,26 @@ inline bool deserialize_request(const uint8_t* data, size_t len, Request& req) {
     return true;
 }
 
-inline std::vector<uint8_t> serialize_response(const Response& resp) {
+inline bool deserialize_request(const uint8_t* data, size_t len, Request& req) {
+    return deserialize_request(data, len, req, nullptr);
+}
+
+inline std::vector<uint8_t> serialize_response(const Response& resp, uint32_t proto_ver = kProtoVersion) {
+    if (proto_ver < kProtoVersionMin) {
+        proto_ver = kProtoVersionMin;
+    } else if (proto_ver > kProtoVersion) {
+        proto_ver = kProtoVersion;
+    }
     std::vector<uint8_t> buf;
     buf.reserve(128);
-    detail::append_u32(buf, kProtoVersion);
+    detail::append_u32(buf, proto_ver);
     detail::append_u8(buf, resp.ok ? 1 : 0);
     detail::append_u8(buf, resp.consumed ? 1 : 0);
     detail::append_u8(buf, resp.chinese_mode ? 1 : 0);
     detail::append_u8(buf, resp.caps_lock ? 1 : 0);
+    if (proto_ver >= 3) {
+        detail::append_u8(buf, resp.chinese_punctuation ? 1 : 0);
+    }
     detail::append_str(buf, resp.commit_text);
     detail::append_str(buf, resp.preedit);
     detail::append_u32(buf, resp.page_index);
@@ -190,16 +210,20 @@ inline bool deserialize_response(const uint8_t* data, size_t len, Response& resp
     const uint8_t* p = data;
     const uint8_t* end = data + len;
     uint32_t ver = 0;
-    uint8_t b0 = 0, b1 = 0, b2 = 0, b3 = 0;
-    if (!detail::read_u32(p, end, ver) || ver != kProtoVersion) return false;
+    uint8_t b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 1;
+    if (!detail::read_u32(p, end, ver) || ver < kProtoVersionMin || ver > kProtoVersion) return false;
     if (!detail::read_u8(p, end, b0)) return false;
     if (!detail::read_u8(p, end, b1)) return false;
     if (!detail::read_u8(p, end, b2)) return false;
     if (!detail::read_u8(p, end, b3)) return false;
+    if (ver >= 3) {
+        if (!detail::read_u8(p, end, b4)) return false;
+    }
     resp.ok = (b0 != 0);
     resp.consumed = (b1 != 0);
     resp.chinese_mode = (b2 != 0);
     resp.caps_lock = (b3 != 0);
+    resp.chinese_punctuation = (b4 != 0);
     if (!detail::read_str(p, end, resp.commit_text)) return false;
     if (!detail::read_str(p, end, resp.preedit)) return false;
     if (!detail::read_u32(p, end, resp.page_index)) return false;
@@ -208,7 +232,7 @@ inline bool deserialize_response(const uint8_t* data, size_t len, Response& resp
     if (!detail::read_str(p, end, resp.status_toast)) return false;
     if (!detail::read_str(p, end, resp.info_text)) return false;
     uint32_t count = 0;
-    if (!detail::read_u32(p, end, count) || count > 64) return false;
+    if (!detail::read_u32(p, end, count) || count > 128) return false;
     resp.candidates.clear();
     resp.candidates.reserve(count);
     for (uint32_t i = 0; i < count; ++i) {

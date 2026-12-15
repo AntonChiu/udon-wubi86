@@ -168,8 +168,8 @@ bool UserDict::save(const std::filesystem::path& path, std::string* error) const
         << "#   2) 编码=词组     (自定义简码/重码覆盖)\n"
         << "#   3) 词组          (保存或加载时自动按86五笔规则生成编码)\n"
         << "# 示例：\n"
-        << "# 愿力\\tdrlt\n"
-        << "# 淘天集团\\tigwl\n\n";
+        << "# 哈基米\\tkaoy\n"
+        << "# 乌冬五笔\\tqtgt\n\n";
 
     for (const auto& entry : ordered_) {
         if (entry.custom_code) {

@@ -82,6 +82,8 @@ Copy-Item "$Build64\sandbox_cli.exe" "$DistDir\sandbox_cli.exe" -Force
 Copy-Item "$Build64\Wubi86TSF.dll" "$DistDir\Wubi86TSF_x64.dll" -Force
 Copy-Item "$Build32\Wubi86TSF.dll" "$DistDir\Wubi86TSF_x86.dll" -Force
 Copy-Item $BinDict "$DistDir\data\wubi86.wbdic" -Force
+Copy-Item "$Root\data\pinyin.txt" "$DistDir\data\pinyin.txt" -Force
+Copy-Item "$Root\data\emoji.txt" "$DistDir\data\emoji.txt" -Force
 Copy-Item "$PSScriptRoot\install.ps1" "$DistDir\install.ps1" -Force
 Copy-Item "$PSScriptRoot\uninstall.ps1" "$DistDir\uninstall.ps1" -Force
 Copy-Item "$PSScriptRoot\install_tsf.bat" "$DistDir\install_tsf.bat" -Force
