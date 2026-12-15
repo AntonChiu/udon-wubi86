@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-15
+
+### 新增
+
+- **候选栏内联 Emoji 联想**：输入 2～4 码非通配符编码时，在精确文字候选后、`~` 前缀补全前自动附带最多 2 个关联 Emoji（如 `笑死` → 😂🤣、`草` → 🌿、`汗` / `无语` → 😅），支持直接按数字键或点击上屏。
+- **不打断盲打节奏**：仅按非 Emoji 文字候选数判断四码唯一自动上屏，1 码简码与原有重码顺序保持不变。
+- **扩展 Emoji 触发词库与独立开关**：在 `data/emoji.txt` 补充 126 条常用中文触发词，支持自动索引多字中文短标签（如 `乌冬面` → 🍜）；工作台「输入与同步设置」页新增独立开关并持久化到 `ui_state.ini`。
+
 ## [1.0.1] - 2026-12-15
 
 ### 新增
@@ -41,6 +49,7 @@
 - 修复全局 `Shift` / `CapsLock` 切换在 Chromium、Electron 与 Win32 宿主中的触发与状态同步问题，并补充 AppContainer 命名管道权限。
 - 修复中文环境 MSVC `/showIncludes` 导致的增量编译残留、`uninstall -> reinstall -> reboot` 误删新版 DLL，以及英文 CI Runner 下 `compile_dict.py` 输出中文的 `cp1252` 编码异常。
 
-[Unreleased]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/AntonChiu/udon-wubi86/releases/tag/v1.0.0
