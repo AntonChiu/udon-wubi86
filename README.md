@@ -50,4 +50,8 @@ Wubi86Daemon.exe (单实例守护进程)
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Version 1.0.0
 ```
 
-产物输出在 `dist\` 目录（包含单文件安装包 `UdonWubi86-Setup-v1.0.0.exe`）。推送 `v*` 标签到 GitHub 时，`.github/workflows/release.yml` 会自动运行编译、单测、冒烟测试、Payload 校验并发布 Release。
+产物输出在 `dist\` 目录（包含单文件安装包 `UdonWubi86-Setup-v1.0.0.exe`）。推送 `v*` 标签到 GitHub 时，`.github/workflows/release.yml` 会自动运行编译、单测、冒烟测试、Payload 校验，并从 [CHANGELOG.md](CHANGELOG.md) 提取对应版本说明发布 Release。
+
+## 更新日志
+
+各版本详细新增功能与修复记录请参阅 [CHANGELOG.md](CHANGELOG.md)。

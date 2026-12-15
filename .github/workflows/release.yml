@@ -67,11 +67,44 @@ jobs:
           Copy-Item dist\data\wubi86.wbdic, dist\data\pinyin.txt, dist\data\emoji.txt "$stage\data\"
           Compress-Archive -Path "$stage\*" -DestinationPath "dist\UdonWubi86-Portable-v$v.zip" -Force
 
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $escaped = [regex]::Escape($v)
+          $lines = Get-Content -Path "CHANGELOG.md" -Encoding UTF8
+          $capturing = $false
+          $body = New-Object System.Collections.Generic.List[string]
+          foreach ($line in $lines) {
+            if (-not $capturing) {
+              if ($line -match "^##\s+\[?v?$escaped\]?(?:\s|$)") {
+                $capturing = $true
+              }
+              continue
+            }
+            if ($line -match "^##\s+" -or $line -match "^\[.+\]:\s+https?://") {
+              break
+            }
+            $body.Add($line)
+          }
+          $text = ($body -join "`n").Trim()
+          if ($text.Length -gt 0) {
+            $outPath = Join-Path $env:RUNNER_TEMP "release_notes.md"
+            [System.IO.File]::WriteAllText($outPath, $text, [System.Text.UTF8Encoding]::new($false))
+            echo "body_path=$outPath" >> $env:GITHUB_OUTPUT
+            echo "has_notes=true" >> $env:GITHUB_OUTPUT
+          } else {
+            echo "has_notes=false" >> $env:GITHUB_OUTPUT
+          }
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.body_path }}
+          generate_release_notes: ${{ steps.notes.outputs.has_notes != 'true' }}
           files: |
             dist/UdonWubi86-Setup-v${{ steps.ver.outputs.version }}.exe
             dist/UdonWubi86-Portable-v${{ steps.ver.outputs.version }}.zip
