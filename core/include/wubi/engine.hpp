@@ -2,6 +2,7 @@
 
 #include "wubi/aux_dict.hpp"
 #include "wubi/dict_format.hpp"
+#include "wubi/freq_store.hpp"
 #include "wubi/user_dict.hpp"
 
 #include <cstdint>
@@ -31,6 +32,7 @@ struct KeyAction {
     bool chinese_mode = true;
     bool chinese_punctuation = true;
     bool is_emoji_grid = false;
+    bool committed_emoji = false;
     size_t emoji_category = 0;
     std::string status_toast;
 };
@@ -46,6 +48,7 @@ struct EngineConfig {
     bool enable_z_pinyin = true;
     bool enable_emoji = true;
     bool enable_emoji_association = true;
+    bool enable_dynamic_freq = false;
 };
 
 bool is_chinese_punct_trigger(char ascii) noexcept;
@@ -75,6 +78,7 @@ public:
                const AuxDict* aux_dict = nullptr);
 
     void set_aux_dict(const AuxDict* aux) noexcept { aux_dict_ = aux; }
+    void set_freq_store(FreqStore* store) noexcept { freq_store_ = store; }
 
     KeyAction handle_key(uint32_t vk,
                          char ascii,
@@ -114,14 +118,19 @@ public:
 private:
     void query_candidates();
     size_t effective_page_size() const noexcept;
-    KeyAction build_action(bool consumed, std::string commit_text = {}, std::string toast = {}) const;
+    KeyAction build_action(bool consumed,
+                           std::string commit_text = {},
+                           std::string toast = {},
+                           bool committed_emoji = false) const;
     std::string map_punctuation(char ascii);
-    std::string commit_selected_or_clear();
+    std::string commit_selected_or_clear(bool* out_was_emoji = nullptr);
+    void maybe_record_collision_choice(size_t abs_idx);
 
     const BinaryDict& dict_;
     UserDict& user_dict_;
     EngineConfig config_;
     const AuxDict* aux_dict_ = nullptr;
+    FreqStore* freq_store_ = nullptr;
 
     bool chinese_mode_ = true;
     bool chinese_punctuation_ = true;
@@ -131,6 +140,8 @@ private:
 
     std::string buffer_;
     std::vector<Candidate> candidates_;
+    size_t exact_text_count_ = 0;
+    size_t user_exact_count_ = 0;
     size_t highlight_index_ = 0;
     size_t page_index_ = 0;
     size_t emoji_category_ = 0;

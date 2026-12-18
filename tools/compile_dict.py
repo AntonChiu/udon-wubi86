@@ -118,6 +118,44 @@ def parse_dict(yaml_path: str):
     return slot_buckets, stems_map
 
 
+NOISY_LEGACY_SUBSTRINGS = (
+    "本帖",
+    "版主",
+    "发帖",
+    "回帖",
+    "原帖",
+    "阅读权限",
+    "在线时间",
+    "注册时间",
+    "最后发表",
+    "此主题",
+    "收藏本页",
+    "本论坛",
+    "本站",
+    "灌水",
+    "贡献值",
+    "经验值",
+    "下载次数",
+    "浏览次数",
+    "文章来源",
+    "相关图片",
+    "友情链接",
+    "版权归",
+    "软件类别",
+    "免费版",
+    "江泽民",
+    "邓小平",
+    "三个代表",
+    "十一五",
+)
+
+
+def is_noisy_legacy_phrase(text: str) -> bool:
+    if len(text) == 2 and (text[0] in "的了" or text[1] in "的了"):
+        return True
+    return any(sub in text for sub in NOISY_LEGACY_SUBSTRINGS)
+
+
 def merge_extra_dir(
     extra_dir: str,
     slot_buckets: dict[int, dict[str, tuple[int, bool]]],
@@ -126,12 +164,27 @@ def merge_extra_dir(
     if not extra_dir or not os.path.isdir(extra_dir):
         return 0
 
-    added = 0
-    files = sorted(
+    all_files = sorted(
         f for f in os.listdir(extra_dir)
         if f.endswith(".yaml") or f.endswith(".txt")
     )
-    for fname in files:
+    jidian_files = [f for f in all_files if f.startswith("wubi86_jidian") and f.endswith(".yaml")]
+    legacy_files = [f for f in all_files if f == "modern_phrases.txt"]
+    curated_files = [f for f in all_files if f == "modern_curated.txt"]
+    other_files = [
+        f for f in all_files
+        if f not in jidian_files and f not in legacy_files and f not in curated_files
+    ]
+
+    ordered_files = (
+        [(f, "jidian") for f in jidian_files]
+        + [(f, "legacy") for f in legacy_files]
+        + [(f, "other") for f in other_files]
+        + [(f, "curated") for f in curated_files]
+    )
+
+    added = 0
+    for fname, tier in ordered_files:
         fpath = os.path.join(extra_dir, fname)
         is_yaml = fname.endswith(".yaml")
         in_body = not is_yaml
@@ -166,13 +219,26 @@ def merge_extra_dir(
                 if len(code) != 4 or not VALID_CODE_RE.match(code):
                     continue
 
-                # Conservative weight scaling (50k..3M) so extra phrases rank naturally
-                scaled_weight = max(50_000, min(3_000_000, raw_weight * 500))
+                if tier == "legacy":
+                    if raw_weight < 1000 or is_noisy_legacy_phrase(text):
+                        continue
+                    scaled_weight = max(50_000, min(400_000, raw_weight // 2))
+                elif tier == "jidian":
+                    scaled_weight = max(120_000, min(2_000_000, raw_weight * 15_000))
+                elif tier == "curated":
+                    scaled_weight = max(15_000_000, min(35_000_000, raw_weight * 100_000))
+                else:
+                    scaled_weight = max(50_000, min(3_000_000, raw_weight * 500))
+
                 slot = code_to_slot(code)
                 bucket = slot_buckets[slot]
                 if text not in bucket:
                     bucket[text] = (scaled_weight, False)
                     added += 1
+                elif tier == "curated":
+                    prev_w, _ = bucket[text]
+                    if scaled_weight > prev_w:
+                        bucket[text] = (scaled_weight, False)
     return added
 
 
@@ -290,10 +356,22 @@ def compile_wbdic(yaml_path: str, out_path: str, extra_dir: str | None = None) -
         if got != expected:
             raise RuntimeError(f"Self-check failed for {phrase}: got {got}, expected {expected}")
 
-    # Verify 状态栏 is present in slot udsu
-    zhuangtai_slot = code_to_slot("udsu")
-    if "状态栏" not in slot_buckets.get(zhuangtai_slot, {}):
-        raise RuntimeError("Missing '状态栏' in slot 'udsu'")
+    # Verify curated modern phrases are present and rank #1 in their slots
+    for phrase in ("状态栏", "点赞", "公众号", "弹幕", "笑死", "提示词"):
+        code = encode_phrase_from_stems(phrase, stems_map)
+        if not code:
+            raise RuntimeError(f"Failed to encode self-check phrase '{phrase}'")
+        bucket = slot_buckets.get(code_to_slot(code), {})
+        if phrase not in bucket:
+            raise RuntimeError(f"Missing '{phrase}' in slot '{code}'")
+        sorted_bucket = sorted(
+            bucket.items(),
+            key=lambda kv: (-kv[1][0], 0 if kv[1][1] else 1, kv[0]),
+        )
+        if sorted_bucket[0][0] != phrase:
+            raise RuntimeError(
+                f"Expected '{phrase}' to rank #1 in '{code}', got '{sorted_bucket[0][0]}'"
+            )
 
 
 if __name__ == "__main__":

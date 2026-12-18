@@ -6,6 +6,7 @@
 #include <cctype>
 #include <fstream>
 #include <sstream>
+#include <system_error>
 #include <unordered_set>
 
 namespace wubi {
@@ -329,28 +330,234 @@ bool AuxDict::load_emoji(const std::filesystem::path& path, std::string* error) 
         emoji_entries_.push_back(std::move(entry));
     }
 
-    auto append_word_idx = [&](const std::string& word, size_t idx) {
+    rebuild_emoji_word_index();
+    return true;
+}
+
+void AuxDict::rebuild_emoji_word_index() {
+    word_emoji_index_.clear();
+    auto append_ref = [&](const std::string& word, bool is_user, size_t idx) {
         auto& list = word_emoji_index_[word];
-        if (std::find(list.begin(), list.end(), idx) == list.end()) {
-            list.push_back(idx);
+        for (const auto& r : list) {
+            if (r.is_user == is_user && r.idx == idx) {
+                return;
+            }
         }
+        list.push_back(EmojiRef{is_user, idx});
     };
 
-    // Pass 1 (highest priority): explicit triggers from optional 4th column
+    // Pass 0 (highest priority): user_emoji.txt explicit triggers (or label if no triggers)
+    for (size_t i = 0; i < user_emoji_entries_.size(); ++i) {
+        const auto& e = user_emoji_entries_[i];
+        if (!e.triggers.empty()) {
+            for (const auto& trig : e.triggers) {
+                append_ref(trig, true, i);
+            }
+        } else if (!e.label.empty()) {
+            append_ref(e.label, true, i);
+        }
+    }
+
+    // Pass 1: system explicit triggers from optional 4th column
     for (size_t i = 0; i < emoji_entries_.size(); ++i) {
         for (const auto& trig : emoji_entries_[i].triggers) {
-            append_word_idx(trig, i);
+            append_ref(trig, false, i);
         }
     }
 
     // Pass 2 (fallback): auto-indexed multi-character Chinese labels
     for (size_t i = 0; i < emoji_entries_.size(); ++i) {
         if (is_multichar_cjk_label(emoji_entries_[i].label)) {
-            append_word_idx(emoji_entries_[i].label, i);
+            append_ref(emoji_entries_[i].label, false, i);
         }
     }
+}
 
+bool AuxDict::load_user_emoji(const std::filesystem::path& path, std::string* error) {
+    user_emoji_entries_.clear();
+    user_emoji_path_ = path;
+    has_user_emoji_mtime_ = false;
+
+    std::error_code ec;
+    if (path.empty() || !std::filesystem::exists(path, ec)) {
+        rebuild_emoji_word_index();
+        return true;
+    }
+
+    std::string content;
+    if (!read_file_utf8(path, content, error, "自定义 Emoji 词库")) {
+        rebuild_emoji_word_index();
+        return false;
+    }
+
+    user_emoji_mtime_ = std::filesystem::last_write_time(path, ec);
+    has_user_emoji_mtime_ = !ec;
+
+    auto split_csv = [](std::string_view csv, bool lower_ascii, std::vector<std::string>& out) {
+        size_t pos = 0;
+        while (pos <= csv.size()) {
+            const size_t comma = csv.find(',', pos);
+            const size_t len = (comma == std::string_view::npos) ? (csv.size() - pos) : (comma - pos);
+            std::string item = trim_ascii_ws(csv.substr(pos, len));
+            if (!item.empty()) {
+                out.push_back(lower_ascii ? to_lower_ascii(item) : std::move(item));
+            }
+            if (comma == std::string_view::npos) {
+                break;
+            }
+            pos = comma + 1;
+        }
+    };
+
+    std::istringstream iss(content);
+    std::string raw_line;
+    while (std::getline(iss, raw_line)) {
+        std::string line = trim_ascii_ws(raw_line);
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+
+        EmojiEntry entry;
+        const size_t tab1 = line.find('\t');
+        if (tab1 == std::string::npos) {
+            const size_t eq = line.find('=');
+            if (eq == std::string::npos) {
+                continue;
+            }
+            std::string lhs = trim_ascii_ws(std::string_view(line).substr(0, eq));
+            std::string rhs = trim_ascii_ws(std::string_view(line).substr(eq + 1));
+            if (lhs.empty() || rhs.empty()) {
+                continue;
+            }
+            entry.emoji = std::move(rhs);
+            split_csv(lhs, false, entry.triggers);
+            if (entry.triggers.empty()) {
+                continue;
+            }
+            entry.label = entry.triggers[0];
+        } else {
+            entry.emoji = trim_ascii_ws(std::string_view(line).substr(0, tab1));
+            if (entry.emoji.empty()) {
+                continue;
+            }
+            const size_t tab2 = line.find('\t', tab1 + 1);
+            if (tab2 == std::string::npos) {
+                entry.label = trim_ascii_ws(std::string_view(line).substr(tab1 + 1));
+            } else {
+                entry.label = trim_ascii_ws(std::string_view(line).substr(tab1 + 1, tab2 - tab1 - 1));
+                const size_t tab3 = line.find('\t', tab2 + 1);
+                std::string_view kw_csv = (tab3 == std::string::npos)
+                                              ? std::string_view(line).substr(tab2 + 1)
+                                              : std::string_view(line).substr(tab2 + 1, tab3 - tab2 - 1);
+                split_csv(kw_csv, true, entry.keywords);
+                if (tab3 != std::string::npos) {
+                    split_csv(std::string_view(line).substr(tab3 + 1), false, entry.triggers);
+                }
+            }
+        }
+        user_emoji_entries_.push_back(std::move(entry));
+    }
+
+    rebuild_emoji_word_index();
     return true;
+}
+
+bool AuxDict::reload_user_emoji_if_changed(const std::filesystem::path& path) {
+    if (path.empty()) {
+        return false;
+    }
+    std::error_code ec;
+    const bool exists = std::filesystem::exists(path, ec);
+    if (!exists) {
+        if (path != user_emoji_path_ || !user_emoji_entries_.empty() || has_user_emoji_mtime_) {
+            return load_user_emoji(path, nullptr);
+        }
+        return false;
+    }
+    const auto mtime = std::filesystem::last_write_time(path, ec);
+    if (ec) {
+        return false;
+    }
+    if (path != user_emoji_path_ || !has_user_emoji_mtime_ || mtime != user_emoji_mtime_) {
+        return load_user_emoji(path, nullptr);
+    }
+    return false;
+}
+
+bool AuxDict::load_emoji_mru(const std::filesystem::path& path) {
+    emoji_mru_.clear();
+    if (path.empty()) {
+        return true;
+    }
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec)) {
+        return true;
+    }
+    std::string content;
+    if (!read_file_utf8(path, content, nullptr, "Emoji 最近使用")) {
+        return false;
+    }
+    std::unordered_set<std::string> seen;
+    std::istringstream iss(content);
+    std::string raw_line;
+    while (std::getline(iss, raw_line)) {
+        std::string item = trim_ascii_ws(raw_line);
+        if (item.empty() || item[0] == '#') {
+            continue;
+        }
+        if (seen.insert(item).second) {
+            emoji_mru_.push_back(std::move(item));
+            if (emoji_mru_.size() >= 24u) {
+                break;
+            }
+        }
+    }
+    return true;
+}
+
+bool AuxDict::save_emoji_mru(const std::filesystem::path& path) const {
+    if (path.empty()) {
+        return false;
+    }
+    std::error_code ec;
+    const auto parent = path.parent_path();
+    if (!parent.empty()) {
+        std::filesystem::create_directories(parent, ec);
+    }
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        return false;
+    }
+    for (const auto& em : emoji_mru_) {
+        out << em << '\n';
+    }
+    return out.good();
+}
+
+void AuxDict::record_emoji_use(std::string_view emoji) {
+    const std::string item = trim_ascii_ws(emoji);
+    if (item.empty()) {
+        return;
+    }
+    emoji_mru_.erase(std::remove(emoji_mru_.begin(), emoji_mru_.end(), item), emoji_mru_.end());
+    emoji_mru_.insert(emoji_mru_.begin(), item);
+    if (emoji_mru_.size() > 24u) {
+        emoji_mru_.resize(24u);
+    }
+}
+
+std::string AuxDict::find_emoji_label(std::string_view emoji) const {
+    for (const auto& e : user_emoji_entries_) {
+        if (e.emoji == emoji) {
+            return e.label;
+        }
+    }
+    for (const auto& e : emoji_entries_) {
+        if (e.emoji == emoji) {
+            return e.label;
+        }
+    }
+    return {};
 }
 
 std::vector<AuxHit> AuxDict::lookup_pinyin(std::string_view query, const BinaryDict& dict, size_t max_results) const {
@@ -436,59 +643,88 @@ std::vector<AuxHit> AuxDict::lookup_pinyin(std::string_view query, const BinaryD
 
 std::vector<AuxHit> AuxDict::lookup_emoji(std::string_view query, size_t max_results) const {
     std::vector<AuxHit> out;
-    if (max_results == 0 || emoji_entries_.empty()) {
+    if (max_results == 0 || (emoji_entries_.empty() && user_emoji_entries_.empty())) {
         return out;
     }
 
     const std::string norm = to_lower_ascii(trim_ascii_ws(query));
-    out.reserve(std::min(max_results, emoji_entries_.size()));
+    out.reserve(std::min(max_results, emoji_entries_.size() + user_emoji_entries_.size()));
+
+    std::unordered_set<std::string_view> seen;
+    seen.reserve(max_results * 2);
 
     if (norm.empty()) {
-        const size_t count = std::min(max_results, emoji_entries_.size());
-        for (size_t i = 0; i < count; ++i) {
-            AuxHit hit;
-            hit.text = emoji_entries_[i].emoji;
-            hit.hint = emoji_entries_[i].label;
-            hit.weight = static_cast<uint32_t>(count - i);
-            out.push_back(std::move(hit));
+        auto push_item = [&](const std::string& em, std::string lbl, uint32_t w) {
+            if (out.size() >= max_results || !seen.insert(em).second) {
+                return;
+            }
+            out.push_back(AuxHit{em, std::move(lbl), w});
+        };
+        uint32_t w = 200000u;
+        for (const auto& mru : emoji_mru_) {
+            push_item(mru, find_emoji_label(mru), w--);
+        }
+        for (const auto& u : user_emoji_entries_) {
+            push_item(u.emoji, u.label, w--);
+        }
+        for (const auto& e : emoji_entries_) {
+            push_item(e.emoji, e.label, w > 1u ? w-- : 1u);
         }
         return out;
     }
 
-    std::vector<size_t> exact_hits;
-    std::vector<size_t> prefix_hits;
-    std::vector<size_t> substr_hits;
+    std::vector<EmojiRef> exact_hits;
+    std::vector<EmojiRef> prefix_hits;
+    std::vector<EmojiRef> substr_hits;
 
-    for (size_t i = 0; i < emoji_entries_.size(); ++i) {
-        int best_tier = 0; // 3 = exact, 2 = prefix, 1 = substring
-        for (const auto& kw : emoji_entries_[i].keywords) {
-            if (kw == norm) {
-                best_tier = 3;
-                break;
+    auto classify_entries = [&](const std::vector<EmojiEntry>& entries, bool is_user) {
+        for (size_t i = 0; i < entries.size(); ++i) {
+            int best_tier = 0; // 3 = exact, 2 = prefix, 1 = substring
+            auto check_token = [&](std::string_view tok) {
+                if (tok == norm) {
+                    best_tier = 3;
+                } else if (best_tier < 2 && tok.starts_with(norm)) {
+                    best_tier = 2;
+                } else if (best_tier < 1 && tok.find(norm) != std::string_view::npos) {
+                    best_tier = 1;
+                }
+            };
+            for (const auto& kw : entries[i].keywords) {
+                check_token(kw);
+                if (best_tier == 3) break;
             }
-            if (best_tier < 2 && kw.starts_with(norm)) {
-                best_tier = 2;
-            } else if (best_tier < 1 && kw.find(norm) != std::string::npos) {
-                best_tier = 1;
+            if (is_user && best_tier < 3) {
+                check_token(to_lower_ascii(entries[i].label));
+                for (const auto& t : entries[i].triggers) {
+                    if (best_tier == 3) break;
+                    check_token(to_lower_ascii(t));
+                }
+            }
+            if (best_tier == 3) {
+                exact_hits.push_back(EmojiRef{is_user, i});
+            } else if (best_tier == 2) {
+                prefix_hits.push_back(EmojiRef{is_user, i});
+            } else if (best_tier == 1) {
+                substr_hits.push_back(EmojiRef{is_user, i});
             }
         }
-        if (best_tier == 3) {
-            exact_hits.push_back(i);
-        } else if (best_tier == 2) {
-            prefix_hits.push_back(i);
-        } else if (best_tier == 1) {
-            substr_hits.push_back(i);
-        }
-    }
+    };
 
-    auto emit_tier = [&](const std::vector<size_t>& indices, uint32_t base_weight) {
-        for (size_t idx : indices) {
+    classify_entries(user_emoji_entries_, true);
+    classify_entries(emoji_entries_, false);
+
+    auto emit_tier = [&](const std::vector<EmojiRef>& refs, uint32_t base_weight) {
+        for (const auto& ref : refs) {
             if (out.size() >= max_results) {
                 return;
             }
+            const auto& entry = ref.is_user ? user_emoji_entries_[ref.idx] : emoji_entries_[ref.idx];
+            if (!seen.insert(entry.emoji).second) {
+                continue;
+            }
             AuxHit hit;
-            hit.text = emoji_entries_[idx].emoji;
-            hit.hint = emoji_entries_[idx].label;
+            hit.text = entry.emoji;
+            hit.hint = entry.label;
             hit.weight = base_weight - static_cast<uint32_t>(std::min<size_t>(out.size(), base_weight - 1u));
             out.push_back(std::move(hit));
         }
@@ -503,22 +739,38 @@ std::vector<AuxHit> AuxDict::lookup_emoji(std::string_view query, size_t max_res
 
 std::vector<AuxHit> AuxDict::lookup_emoji_by_category(size_t cat_idx, size_t max_results) const {
     std::vector<AuxHit> out;
-    if (max_results == 0 || emoji_entries_.empty()) {
+    if (max_results == 0 || (emoji_entries_.empty() && user_emoji_entries_.empty())) {
         return out;
     }
     if (cat_idx >= emoji_categories_.size()) {
         return lookup_emoji("", max_results);
     }
-    out.reserve(std::min(max_results, emoji_entries_.size()));
+    out.reserve(std::min(max_results, emoji_entries_.size() + user_emoji_entries_.size()));
+    std::unordered_set<std::string_view> seen;
     uint32_t weight = 100000u;
+
+    if (cat_idx == 0) {
+        for (const auto& mru : emoji_mru_) {
+            if (out.size() >= max_results) break;
+            if (seen.insert(mru).second) {
+                out.push_back(AuxHit{mru, find_emoji_label(mru), weight > 1u ? weight-- : 1u});
+            }
+        }
+        for (const auto& u : user_emoji_entries_) {
+            if (out.size() >= max_results) break;
+            if (seen.insert(u.emoji).second) {
+                out.push_back(AuxHit{u.emoji, u.label, weight > 1u ? weight-- : 1u});
+            }
+        }
+    }
+
     for (const auto& entry : emoji_entries_) {
         if (entry.category == cat_idx) {
-            out.push_back(AuxHit{entry.emoji, entry.label, weight});
-            if (weight > 1u) {
-                --weight;
-            }
-            if (out.size() >= max_results) {
-                break;
+            if (seen.insert(entry.emoji).second) {
+                out.push_back(AuxHit{entry.emoji, entry.label, weight > 1u ? weight-- : 1u});
+                if (out.size() >= max_results) {
+                    break;
+                }
             }
         }
     }
@@ -534,13 +786,19 @@ std::vector<AuxHit> AuxDict::lookup_emoji_for_word(std::string_view word, size_t
     if (it == word_emoji_index_.end()) {
         return out;
     }
-    const auto& indices = it->second;
-    const size_t count = std::min(max_results, indices.size());
-    out.reserve(count);
-    for (size_t i = 0; i < count; ++i) {
-        const size_t entry_idx = indices[i];
-        const auto& entry = emoji_entries_[entry_idx];
-        const uint32_t weight = (entry_idx < 50000u) ? static_cast<uint32_t>(50000u - entry_idx) : 1u;
+    const auto& refs = it->second;
+    out.reserve(std::min(max_results, refs.size()));
+    std::unordered_set<std::string_view> seen;
+    for (const auto& ref : refs) {
+        if (out.size() >= max_results) {
+            break;
+        }
+        const auto& entry = ref.is_user ? user_emoji_entries_[ref.idx] : emoji_entries_[ref.idx];
+        if (!seen.insert(entry.emoji).second) {
+            continue;
+        }
+        const uint32_t base = ref.is_user ? 100000u : 50000u;
+        const uint32_t weight = (ref.idx < base) ? static_cast<uint32_t>(base - ref.idx) : 1u;
         out.push_back(AuxHit{entry.emoji, entry.label, weight});
     }
     return out;

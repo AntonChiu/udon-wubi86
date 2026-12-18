@@ -81,6 +81,7 @@ enum ControlIds {
     ID_MGR_SYNC_NOTE = 4046,
     ID_MGR_SETTINGS_SUBTITLE = 4047,
     ID_MGR_CHK_EMOJI_ASSOC = 4048,
+    ID_MGR_CHK_DYNAMIC_FREQ = 4049,
 
     ID_QA_PHRASE = 5001,
     ID_QA_CUSTOM = 5002,
@@ -192,7 +193,9 @@ bool pick_path_dialog(HWND owner, bool folder_mode, std::filesystem::path& out_p
 TrayAndManager::TrayAndManager(HINSTANCE hInst,
                                const BinaryDict& dict,
                                UserDict& user_dict,
-                               const AuxDict& aux_dict,
+                               AuxDict& aux_dict,
+                               FreqStore& freq_store,
+                               std::filesystem::path emoji_mru_path,
                                WubiEngine& engine,
                                std::mutex& engine_mutex,
                                CandidateWindow& cand_win,
@@ -201,6 +204,8 @@ TrayAndManager::TrayAndManager(HINSTANCE hInst,
       dict_(dict),
       user_dict_(user_dict),
       aux_dict_(aux_dict),
+      freq_store_(freq_store),
+      emoji_mru_path_(std::move(emoji_mru_path)),
       engine_(engine),
       engine_mutex_(engine_mutex),
       cand_win_(cand_win),
@@ -301,6 +306,15 @@ bool TrayAndManager::create(bool show_manager_on_start) {
             {
                 std::lock_guard<std::mutex> lk(engine_mutex_);
                 act = engine_.select_candidate(local_idx);
+                if (act.committed_emoji && !act.commit_text.empty()) {
+                    aux_dict_.record_emoji_use(act.commit_text);
+                    if (!emoji_mru_path_.empty()) {
+                        aux_dict_.save_emoji_mru(emoji_mru_path_);
+                    }
+                }
+                if (freq_store_.is_dirty() && !freq_store_.loaded_path().empty()) {
+                    freq_store_.save(freq_store_.loaded_path());
+                }
             }
             if (!act.commit_text.empty()) {
                 const std::wstring wcommit = utf8_to_wide(act.commit_text);
@@ -365,6 +379,13 @@ bool TrayAndManager::create(bool show_manager_on_start) {
     };
     cand_cb.on_pick_standalone_emoji = [this](const std::string& emoji_utf8) {
         cand_win_.hide();
+        {
+            std::lock_guard<std::mutex> lk(engine_mutex_);
+            aux_dict_.record_emoji_use(emoji_utf8);
+            if (!emoji_mru_path_.empty()) {
+                aux_dict_.save_emoji_mru(emoji_mru_path_);
+            }
+        }
         const std::wstring wemoji = utf8_to_wide(emoji_utf8);
         if (wemoji.empty()) {
             return;
@@ -434,6 +455,7 @@ void TrayAndManager::load_ui_prefs() {
     engine_cfg_.enable_z_pinyin = GetPrivateProfileIntW(L"Engine", L"EnableZPinyin", 1, ini.c_str()) != 0;
     engine_cfg_.enable_emoji = GetPrivateProfileIntW(L"Engine", L"EnableEmoji", 1, ini.c_str()) != 0;
     engine_cfg_.enable_emoji_association = GetPrivateProfileIntW(L"Engine", L"EnableEmojiAssoc", 1, ini.c_str()) != 0;
+    engine_cfg_.enable_dynamic_freq = GetPrivateProfileIntW(L"Engine", L"DynamicFreq", 0, ini.c_str()) != 0;
 }
 
 void TrayAndManager::save_ui_prefs() const {
@@ -462,6 +484,8 @@ void TrayAndManager::save_ui_prefs() const {
         L"Engine", L"EnableEmoji", engine_cfg_.enable_emoji ? L"1" : L"0", ini.c_str());
     WritePrivateProfileStringW(
         L"Engine", L"EnableEmojiAssoc", engine_cfg_.enable_emoji_association ? L"1" : L"0", ini.c_str());
+    WritePrivateProfileStringW(
+        L"Engine", L"DynamicFreq", engine_cfg_.enable_dynamic_freq ? L"1" : L"0", ini.c_str());
 }
 
 void TrayAndManager::set_tray_visible(bool visible) {
@@ -688,7 +712,8 @@ void TrayAndManager::refresh_theme_resources() {
         const wchar_t* chk_theme = light_theme_ ? nullptr : L"";
         for (HWND chk : {mgr_chk_statusbar_, mgr_chk_tray_, mgr_chk_auto4_, mgr_chk_auto5_,
                          mgr_chk_prefix_, mgr_chk_ch_punct_, mgr_chk_num_punct_,
-                         mgr_chk_z_pinyin_, mgr_chk_emoji_, mgr_chk_emoji_assoc_, mgr_chk_fullscreen_hide_}) {
+                         mgr_chk_z_pinyin_, mgr_chk_emoji_, mgr_chk_emoji_assoc_,
+                         mgr_chk_dynamic_freq_, mgr_chk_fullscreen_hide_}) {
             if (chk) {
                 SetWindowTheme(chk, chk_theme, chk_theme);
             }
@@ -832,10 +857,14 @@ LRESULT TrayAndManager::handle_host_msg(UINT msg, WPARAM wp, LPARAM lp) {
             bool reloaded = false;
             {
                 std::lock_guard<std::mutex> lk(engine_mutex_);
-                if (user_dict_.reload_if_changed(user_dict_.loaded_path(), dict_)) {
+                const auto phrases_path = user_dict_.loaded_path();
+                const bool u_changed = user_dict_.reload_if_changed(phrases_path, dict_);
+                const bool e_changed = aux_dict_.reload_user_emoji_if_changed(resolve_user_emoji_path(phrases_path));
+                const bool f_changed = freq_store_.reload_if_changed(resolve_user_freq_path(phrases_path));
+                if (u_changed || e_changed || f_changed) {
                     engine_.refresh_candidates();
-                    reloaded = true;
                 }
+                reloaded = u_changed;
             }
             if (reloaded) {
                 refresh_phrase_list();
@@ -1250,14 +1279,15 @@ void TrayAndManager::create_manager_window() {
     }
     tab1_ctrls_.push_back(mgr_cmb_pagesize_);
 
-    mgr_chk_auto4_ = make_chk(ID_MGR_CHK_AUTO4, L"四码唯一候选自动上屏", 40, 192, 410, 24, &tab1_ctrls_);
-    mgr_chk_auto5_ = make_chk(ID_MGR_CHK_AUTO5, L"第五码自动顶字上屏", 40, 234, 410, 24, &tab1_ctrls_);
-    mgr_chk_prefix_ = make_chk(ID_MGR_CHK_PREFIX, L"开启 1~3 码前缀联想提示", 40, 276, 410, 24, &tab1_ctrls_);
-    mgr_chk_ch_punct_ = make_chk(ID_MGR_CHK_CH_PUNCT, L"中文模式使用中文标点（Ctrl + . 切换）", 40, 318, 410, 24, &tab1_ctrls_);
-    mgr_chk_num_punct_ = make_chk(ID_MGR_CHK_NUM_PUNCT, L"数字后输入 . 和 : 自动半角", 40, 360, 410, 24, &tab1_ctrls_);
-    mgr_chk_z_pinyin_ = make_chk(ID_MGR_CHK_Z_PINYIN, L"启用 z 键临时拼音反查五笔编码", 40, 402, 410, 24, &tab1_ctrls_);
-    mgr_chk_emoji_ = make_chk(ID_MGR_CHK_EMOJI, L"启用 zv 关键词搜索 Emoji 表情", 40, 444, 410, 24, &tab1_ctrls_);
-    mgr_chk_emoji_assoc_ = make_chk(ID_MGR_CHK_EMOJI_ASSOC, L"输入字词时候选栏联想关联 Emoji（如 笑死→😂）", 40, 486, 410, 24, &tab1_ctrls_);
+    mgr_chk_auto4_ = make_chk(ID_MGR_CHK_AUTO4, L"四码唯一候选自动上屏", 40, 186, 410, 24, &tab1_ctrls_);
+    mgr_chk_auto5_ = make_chk(ID_MGR_CHK_AUTO5, L"第五码自动顶字上屏", 40, 224, 410, 24, &tab1_ctrls_);
+    mgr_chk_prefix_ = make_chk(ID_MGR_CHK_PREFIX, L"开启 1~3 码前缀联想提示", 40, 262, 410, 24, &tab1_ctrls_);
+    mgr_chk_ch_punct_ = make_chk(ID_MGR_CHK_CH_PUNCT, L"中文模式使用中文标点（Ctrl + . 切换）", 40, 300, 410, 24, &tab1_ctrls_);
+    mgr_chk_num_punct_ = make_chk(ID_MGR_CHK_NUM_PUNCT, L"数字后输入 . 和 : 自动半角", 40, 338, 410, 24, &tab1_ctrls_);
+    mgr_chk_z_pinyin_ = make_chk(ID_MGR_CHK_Z_PINYIN, L"启用 z 键临时拼音反查五笔编码", 40, 376, 410, 24, &tab1_ctrls_);
+    mgr_chk_emoji_ = make_chk(ID_MGR_CHK_EMOJI, L"启用 zv 关键词搜索 Emoji 表情", 40, 414, 410, 24, &tab1_ctrls_);
+    mgr_chk_emoji_assoc_ = make_chk(ID_MGR_CHK_EMOJI_ASSOC, L"输入字词时候选栏联想关联 Emoji（如 笑死→😂）", 40, 452, 410, 24, &tab1_ctrls_);
+    mgr_chk_dynamic_freq_ = make_chk(ID_MGR_CHK_DYNAMIC_FREQ, L"开启重码选词动态调频（常用重码自动靠前）", 40, 490, 410, 24, &tab1_ctrls_);
     mgr_chk_fullscreen_hide_ = make_chk(ID_MGR_CHK_FULLSCREEN_HIDE, L"全屏应用时自动隐藏悬浮状态栏", 40, 528, 410, 24, &tab1_ctrls_);
 
     // Card B: 个人词库路径与多机同步
@@ -1276,7 +1306,7 @@ void TrayAndManager::create_manager_window() {
         ID_MGR_SYNC_NOTE,
         L"多机同步说明：\r\n"
         L"• 点击「选择同步目录...」将个人词库 (user_phrases.txt) 放到 Synology Drive、OneDrive 或 Dropbox 同步目录中。\r\n"
-        L"• 后台每 500ms 自动检测文件修改时间变化并热重载，多机新增词组无需重启即可生效。\r\n"
+        L"• 后台每 500ms 自动检测变化并热重载；同目录下的 user_emoji.txt（自定义表情/颜文字）与 user_freq.txt（重码调频记录）也会同步。\r\n"
         L"• 切换路径时若目标已存在词库文件，可选择合并当前词条或直接切换。",
         520, 348, 400, 160, small_font_, 0, &tab1_ctrls_);
 
@@ -1588,6 +1618,7 @@ void TrayAndManager::sync_settings_controls() {
     set_chk(mgr_chk_z_pinyin_, engine_cfg_.enable_z_pinyin);
     set_chk(mgr_chk_emoji_, engine_cfg_.enable_emoji);
     set_chk(mgr_chk_emoji_assoc_, engine_cfg_.enable_emoji_association);
+    set_chk(mgr_chk_dynamic_freq_, engine_cfg_.enable_dynamic_freq);
     set_chk(mgr_chk_fullscreen_hide_, hide_statusbar_fullscreen_);
 }
 
@@ -1612,6 +1643,7 @@ void TrayAndManager::apply_engine_settings_from_ui() {
     engine_cfg_.enable_z_pinyin = get_chk(mgr_chk_z_pinyin_, engine_cfg_.enable_z_pinyin);
     engine_cfg_.enable_emoji = get_chk(mgr_chk_emoji_, engine_cfg_.enable_emoji);
     engine_cfg_.enable_emoji_association = get_chk(mgr_chk_emoji_assoc_, engine_cfg_.enable_emoji_association);
+    engine_cfg_.enable_dynamic_freq = get_chk(mgr_chk_dynamic_freq_, engine_cfg_.enable_dynamic_freq);
     hide_statusbar_fullscreen_ = get_chk(mgr_chk_fullscreen_hide_, hide_statusbar_fullscreen_);
 
     bool cm = true;
@@ -1723,6 +1755,13 @@ void TrayAndManager::switch_user_dict_path(const std::filesystem::path& new_path
         L"UserDictPath",
         write_empty ? L"" : new_path.wstring().c_str(),
         ini.c_str());
+
+    {
+        std::lock_guard<std::mutex> lk(engine_mutex_);
+        aux_dict_.load_user_emoji(resolve_user_emoji_path(new_path), nullptr);
+        freq_store_.load(resolve_user_freq_path(new_path), nullptr);
+        engine_.refresh_candidates();
+    }
 
     update_sync_path_display();
     populate_phrase_listview();
@@ -1910,7 +1949,8 @@ LRESULT TrayAndManager::handle_manager_msg(HWND hwnd, UINT msg, WPARAM wp, LPARA
         if (id == ID_MGR_CHK_AUTO4 || id == ID_MGR_CHK_AUTO5 || id == ID_MGR_CHK_PREFIX ||
             id == ID_MGR_CHK_CH_PUNCT || id == ID_MGR_CHK_NUM_PUNCT ||
             id == ID_MGR_CHK_Z_PINYIN || id == ID_MGR_CHK_EMOJI ||
-            id == ID_MGR_CHK_EMOJI_ASSOC || id == ID_MGR_CHK_FULLSCREEN_HIDE) {
+            id == ID_MGR_CHK_EMOJI_ASSOC || id == ID_MGR_CHK_DYNAMIC_FREQ ||
+            id == ID_MGR_CHK_FULLSCREEN_HIDE) {
             apply_engine_settings_from_ui();
             return 0;
         }
@@ -2151,6 +2191,15 @@ LRESULT TrayAndManager::handle_playground_key(HWND hwnd, UINT msg, WPARAM wp, LP
                 return DefSubclassProc(hwnd, msg, wp, lp);
             }
             act = engine_.handle_key(vk, ascii, shift, ctrl, alt, caps_lock, after_digit);
+            if (act.committed_emoji && !act.commit_text.empty()) {
+                aux_dict_.record_emoji_use(act.commit_text);
+                if (!emoji_mru_path_.empty()) {
+                    aux_dict_.save_emoji_mru(emoji_mru_path_);
+                }
+            }
+            if (freq_store_.is_dirty() && !freq_store_.loaded_path().empty()) {
+                freq_store_.save(freq_store_.loaded_path());
+            }
         }
 
         if (is_ctrl_period) {

@@ -19,6 +19,7 @@ if(NOT WUBI_BUILD_TSF_ONLY)
         core/src/aux_dict.cpp
         core/src/dict_loader.cpp
         core/src/encoder.cpp
+        core/src/freq_store.cpp
         core/src/user_dict.cpp
         core/src/engine.cpp
     )

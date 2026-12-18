@@ -1,4 +1,4 @@
-# Udon Wubi86 Curated Emoji Dataset (UTF-8, LF)
+# Udon Wubi86 Curated Emoji & Symbol Dataset (UTF-8, LF)
 # Format: emoji<TAB>中文短标签<TAB>keyword1,keyword2,...[<TAB>联想触发词1,联想触发词2,...]
 
 # === Top Popular ===
@@ -17,6 +17,15 @@
 😅	汗颜	han,hanyan,hy,ganga,gg,kuxiao,sweat,awkward,phew,nervous	汗,无语,流汗,尴尬,苦笑,汗颜,离谱,麻了
 👀	围观	kan,weiguan,wg,yanjing,yj,chigua,cg,eyes,look,see,watch	围观,吃瓜,看看
 🍜	乌冬面	mian,wudong,wd,wudongmian,wdm,lamian,lm,noodle,noodles,udon,ramen	乌冬,乌冬面,拉面,吃面
+🤡	小丑	xiaochou,xc,chou,clown,joker	小丑,小丑竟是我
+💀	骷髅	kulou,kl,si,ji,skull,dead,rip	骷髅,寄了,社死
+👻	幽灵	youling,yl,gui,ghost,boo	鬼,幽灵,吓人
+💩	便便	bianbian,bb,shi,dabian,poop,shit	便便,大便,拉屎
+🧧	红包	hongbao,hb,facai,qian,redpacket,lucky	红包,发红包,抢红包
+🧱	搬砖	banzhuan,bz,zhuan,brick,work	搬砖,砖头
+🎯	靶心	baxin,bx,mubiao,mb,jingzhun,jz,target,bullseye	目标,精准,命中
+💅	美甲	meijia,mj,youya,yy,nail,sassy,slay	优雅,美甲
+💊	药丸	yaowan,yw,chiyao,cy,pill,medicine	药丸,吃药
 
 # === Expressions & Emotions ===
 🤣	笑倒	xiao,xiaodao,xd,xiaosi,xs,ha,haha,rofl,laugh,lol	笑死,笑疯,笑翻,哈哈,爆笑,笑倒
@@ -86,6 +95,27 @@
 🙈	非礼勿视	wushi,ws,haixiu,hx,bukan,monkey,see,shy
 🙉	非礼勿听	wuting,wt,buting,bt,monkey,hear
 🙊	非礼勿言	wuyan,wy,bushuo,bs,monkey,speak
+😈	小恶魔	emo,em,huai,devil,imp,smilingimp	恶魔,坏笑
+😇	天使	tianshi,ts,guanghuan,angel,innocent	天使,善良
+🤪	滑稽	huaji,hj,fengdian,zany,crazy,goofy	滑稽,搞怪,癫了
+😜	调皮	tiaopi,tp,zhayan,toushe,wink,tongue	调皮,吐舌
+😝	鬼脸	guilian,gl,toushe,squint,tongue	鬼脸,略略略
+🤑	发财	facai,fc,caimi,qian,moneyface,rich	财迷,发财,见钱眼开
+🤠	牛仔	niuzai,nz,cowboy,hat	牛仔
+🤓	书呆子	shudaizi,sdz,yanjing,nerd,geek	书呆子,极客
+🫥	隐身	yinshen,ys,shekong,xiaoshi,dotted,invisible	隐身,社恐,透明
+🫣	偷看	toukan,tk,haixiu,peek,peeking	偷看,不敢看
+😮‍💨	叹气	tanqi,tq,exhale,sigh,phew	叹气,松一口气
+😵‍💫	眩晕	xuanyun,xy,yun,spiral,dizzy	眩晕,头晕,眼花
+😛	吐舌	tushe,ts,tongue,bleh	吐舌,略略
+👿	怒魔	numo,nm,shengqi,angrydevil	生气,大恶魔
+👽	外星人	waixingren,wxr,alien,ufo	外星人
+👾	像素怪	xiangsu,xs,youxi,monster,game	像素怪,游戏
+😺	猫笑	maoxiao,mx,cat,smile	猫笑
+😸	猫露齿	maoxiao,mx,cat,grin	猫开心
+😼	猫坏笑	maohuaixiao,mhx,cat,smirk	猫坏笑
+😽	猫亲亲	maoqinqin,mqq,cat,kiss	猫亲亲
+🙀	猫惊恐	maojingkong,mjk,cat,scream	猫惊恐
 
 # === Gestures & People ===
 👏	鼓掌	guzhang,gz,pashou,ps,bang,clap,applause,bravo	鼓掌,厉害,精彩
@@ -126,6 +156,40 @@
 💃	跳舞	tiaowu,tw,kaixin,dance,party
 🕺	男舞	nanwu,nw,tiaowu,dance,disco
 🧘	冥想	mingxiang,mx,yujia,yj,fangsong,yoga,meditate,zen
+🫰	比心钱	bixin,bx,qian,fingerheart,snap,money	手指比心,拿钱
+🫵	指你	zhini,zn,ni,pointatyou,you	指你,就是你
+🧠	大脑	danao,dn,naozhi,congming,brain,smart	大脑,脑子,聪明
+🦴	骨头	gutou,gt,bone	骨头
+👁️	眼睛	yanjing,yj,eye,look	眼睛,注视
+👅	舌头	shetou,st,tongue	舌头
+💋	红唇	hongchun,hc,wen,kiss,lips	嘴唇,亲吻
+🩸	血滴	xuedi,xd,xue,blood,drop	血,滴血
+⚽	足球	zuqiu,zq,soccer,football	足球,踢球
+🏀	篮球	lanqiu,lq,basketball	篮球,打球
+🏈	橄榄球	ganlanqiu,glq,football	橄榄球
+⚾	棒球	bangqiu,bq,baseball	棒球
+🎾	网球	wangqiu,wq,tennis	网球
+🏐	排球	paiqiu,pq,volleyball	排球
+🏸	羽毛球	yumaoqiu,ymq,badminton	羽毛球
+🏓	乒乓球	pingpangqiu,ppq,pingpong	乒乓球
+🏊	游泳	youyong,yy,swim,swimming	游泳
+🚴	骑行	qixing,qx,zixingche,cycling,bike	骑行,骑车
+🏋️	撸铁	lutie,lt,jianshen,juzhong,lift,gym	撸铁,健身,举重
+🏂	滑雪板	huaxue,hx,snowboard	单板滑雪
+⛷️	滑雪	huaxue,hx,ski,skiing	滑雪
+🧗	攀岩	panyan,py,climb,climbing	攀岩
+🎬	场记板	changjiban,cjb,dianying,paishe,clapper,movie	电影,开机,拍视频
+🎨	调色盘	tiaosepan,tsp,huahua,sheji,art,palette	画画,设计,艺术
+🎭	戏剧	xiju,xj,mianju,drama,theater	戏剧,演戏
+🎤	麦克风	maikefeng,mkf,changge,kge,mic,karaoke	唱歌,麦克风,语音
+🎸	吉他	jita,jt,yinyue,guitar	吉他
+🎹	钢琴	gangqin,gq,yinyue,piano,keys	钢琴
+🥁	架子鼓	jiazigu,jzg,gu,drum	打鼓,架子鼓
+🎻	小提琴	xiaotiqin,xtq,violin	小提琴
+🎲	骰子	shaizi,sz,touzi,dice,random	骰子,抽奖,随机
+♟️	国际象棋	xiangqi,xq,qizi,chess	下棋,象棋
+🧩	拼图	pintu,pt,chajian,zujian,puzzle,plugin	拼图,插件,组件
+🪁	风筝	fengzheng,fz,kite	风筝
 
 # === Hearts & Celebration ===
 💖	闪心	shanxin,sx,ai,xin,sparkleheart,love
@@ -158,6 +222,27 @@
 🎀	蝴蝶结	hudiejie,hdj,keai,ka,ribbon,bow,cute
 🏆	奖杯	jiangbei,jb,guanjun,gj,diyi,trophy,winner,champion	冠军,奖杯
 🥇	金牌	jinpai,jp,diyi,dy,gold,medal,first
+🧨	鞭炮	bianpao,bp,guonian,xinnian,firecracker,newyear	鞭炮,过年,放炮
+🏮	灯笼	denglong,dl,yuanxiao,lantern,festival	灯笼,元宵,春节
+🎏	鲤鱼旗	liyuqi,lyq,carp,streamer	鲤鱼旗
+🎋	七夕竹	qixi,qx,xuyuan,tanabata,bamboo	许愿树,七夕
+🎄	圣诞树	shengdanshu,sds,shengdan,christmas,tree	圣诞树,圣诞节
+🎃	南瓜灯	nanguadeng,ngd,wanshengjie,pumpkin,halloween	南瓜,万圣节
+🎆	烟花	yanhua,yh,qingzhu,fireworks	烟花,跨年
+🎇	烟火棒	yanhuo,yh,sparkler	仙女棒,烟火
+👑	皇冠	huangguan,hg,wangzhe,guanjun,crown,king	皇冠,王者,冠军
+💎	钻石	zuanshi,zs,baoshi,diamond,gem	钻石,宝石,会员
+💍	戒指	jiezhi,jz,qiuhun,ring	戒指,求婚
+👓	眼镜	yanjing,yj,glasses	眼镜
+🕶️	墨镜	mojing,mj,sunglasses	墨镜
+🎩	礼帽	limao,lm,moshu,tophat,magic	礼帽,魔术
+🎓	学士帽	xueshimao,xsm,biye,graduation,cap	毕业,学位
+🧢	鸭舌帽	yashemao,ysm,maozi,cap	帽子,鸭舌帽
+🎒	书包	shubao,sb,kaixue,backpack	书包,背包,开学
+👜	手提包	shoutibao,stb,bao,handbag,bag	包包,购物
+🪄	魔法棒	mofabang,mfb,mofa,wand,magic	魔法,一键美化
+🔮	水晶球	shuijingqiu,sjq,zhanbu,yuce,crystal,magic	水晶球,预测,玄学
+🧿	护身符	hushenfu,hsf,haoyun,nazar,amulet	护身符,避邪
 
 # === Work, Dev & Tech ===
 🚀	火箭	huojian,hj,fashe,fs,qifei,qf,kuai,rocket,launch,fast,ship	起飞,上线,发布,火箭
@@ -216,6 +301,37 @@
 💳	银行卡	yinhangka,yhk,shuaka,sk,zhifu,card,credit,pay
 🧾	账单	zhangdan,zd,fapiao,fp,xiaopiao,receipt,bill,invoice
 📧	邮件	youjian,yj,youxiang,yx,email,mail
+🛏️	床	chuang,tangping,shuijiao,bed,sleep	躺平,睡觉,上床
+🛋️	沙发	shafa,sf,xiuxi,couch,sofa	沙发,休息,前排
+🪑	椅子	yizi,yz,zuo,chair	椅子,坐下
+🪜	梯子	tizi,tz,ladder	梯子,台阶
+🚪	门	men,tuichu,door,exit	门,出门,退出
+🪞	镜子	jingzi,jz,mirror	镜子
+🪟	窗户	chuanghu,ch,window	窗户
+🚿	淋浴	linyu,ly,xizao,shower	洗澡,淋浴
+🛁	浴缸	yugang,yg,paotang,bathtub	泡澡,浴缸
+🧻	纸巾	zhijin,zj,roll,tissue	纸巾,卷纸
+🧹	扫把	saoba,sb,qingli,saodi,broom,clean	清理,扫除,大扫除
+🧺	洗衣篮	xiyilan,xyl,basket,laundry	篮子,洗衣
+🧼	肥皂	feizao,fz,xishou,soap	肥皂,洗手
+🧽	海绵	haimian,hm,sponge	海绵
+🧯	灭火器	miehuoqi,mhq,jiuhuo,extinguisher,fire	灭火,救火,救急
+🛒	购物车	gouwuche,gwc,maimai,cart,shop	购物车,买买买
+🔋	电池	dianchi,dc,dianliang,chongdian,battery,power	电池,电量,续航
+🔌	插头	chatou,ct,chadian,plug,power	插头,通电
+💾	软盘	ruanpan,rp,baocun,save,floppy	保存,存档
+💿	光盘	guangpan,gp,cd,disc	光盘
+🖨️	打印机	dayinji,dyj,dayin,printer,print	打印,打印机
+🕹️	摇杆	yaogan,yg,youxi,joystick,arcade	摇杆,街机
+📺	电视	dianshi,ds,shipin,tv,television	电视,追剧
+📻	收音机	shouyinji,syj,guangbo,radio	收音机,广播
+🎙️	录音棚	luyin,ly,boke,mic,podcast	录音,播客
+🔬	显微镜	xianweijing,xwj,keyan,yanjiu,microscope	显微镜,科研,研究
+🔭	望远镜	wangyuanjing,wyj,tansuo,telescope	望远镜,探索
+📡	卫星天线	tianxian,tx,xinhao,antenna,satellite	信号,天线,雷达
+🧬	基因	jiyin,jy,dna,shengwu,gene	基因,生物
+🩺	听诊器	tingzhenqi,tzq,yisheng,tijian,stethoscope	体检,看病,医生
+🩹	创可贴	chuangketie,ckt,xiufu,bandage	创可贴,小修复
 
 # === Symbols & Signs ===
 ✅	完成	wancheng,wc,duigou,dg,tongguo,tg,ok,check,done,yes,pass	完成,搞定,通过,已解决
@@ -241,6 +357,57 @@
 ⭐	星星	xing,xingxing,xx,shoucang,sc,star,favorite
 🌟	闪星	shanxing,sx,xingxing,liang,glowstar,shine
 ⚡	闪电	shandian,sd,kuai,dian,nengliang,lightning,bolt,fast,zap	闪电,极速
+🔴	红点	hongdian,hd,cuowu,baocuo,red,dot,circle	红点,报错,离线
+🟠	橙点	chengdian,cd,jinggao,orange,dot	橙点
+🟡	黄点	huangdian,hd,jinggao,dengdai,yellow,dot	黄点,待处理
+🟢	绿点	lvdian,ld,zhengchang,zaixian,tongguo,green,dot	绿点,正常,在线
+🔵	蓝点	landian,ld,xinxi,blue,dot	蓝点
+🟣	紫点	zidian,zd,purple,dot	紫点
+⚫	黑点	heidian,hd,black,dot	黑点
+⚪	白点	baidian,bd,white,dot	白点
+🔶	大橙菱	lingxing,lx,diamond,orange	菱形
+🔷	大蓝菱	lingxing,lx,diamond,blue	蓝菱形
+☑️	勾选框	gouxuan,gx,duigou,check,checkbox	勾选,选中
+✔️	对号	duihao,dh,dagou,check,yes	对号,打勾
+❎	叉框	chakuang,ck,cuowu,cross,no	叉号
+→	右箭头	jiantou,jt,you,right,arrow	箭头,右箭头
+←	左箭头	jiantou,jt,zuo,left,arrow	箭头,左箭头
+↑	上箭头	jiantou,jt,shang,up,arrow	上箭头
+↓	下箭头	jiantou,jt,xia,down,arrow	下箭头
+↔	左右箭头	jiantou,jt,zuoyou,leftright,arrow	双向箭头
+↕	上下箭头	jiantou,jt,shangxia,updown,arrow	上下箭头
+✓	对勾符号	duigou,dg,gou,check,tick	对勾,打勾
+✗	叉号符号	chahao,ch,cha,cross	叉号,错号
+★	实心星	xing,xingxing,wujiaoxing,star,filled	五角星,星标
+☆	空心星	xing,xingxing,kongxin,star,outline	空心星
+①	序号1	yi,xuhao,1,one,circle1	序号一
+②	序号2	er,xuhao,2,two,circle2	序号二
+③	序号3	san,xuhao,3,three,circle3	序号三
+④	序号4	si,xuhao,4,four,circle4	序号四
+⑤	序号5	wu,xuhao,5,five,circle5	序号五
+⑥	序号6	liu,xuhao,6,six,circle6	序号六
+⑦	序号7	qi,xuhao,7,seven,circle7	序号七
+⑧	序号8	ba,xuhao,8,eight,circle8	序号八
+⑨	序号9	jiu,xuhao,9,nine,circle9	序号九
+⑩	序号10	shi,xuhao,10,ten,circle10	序号十
+℃	摄氏度	sheshidu,ssd,wendu,du,celsius,temp	摄氏度,温度
+±	正负号	zhengfu,zf,jiajian,plusminus	正负号,加减
+×	乘号	chenghao,ch,cheng,multiply	乘号
+÷	除号	chuhao,ch,chu,divide	除号
+≈	约等于	yuedengyu,ydy,approx	约等于
+≠	不等于	budengyu,bdy,notequal	不等于
+≤	小于等于	xiaoyudengyu,xydy,le	小于等于
+≥	大于等于	dayudengyu,dydy,ge	大于等于
+∞	无穷大	wuqiong,wq,infinity	无穷,无限
+©️	版权	banquan,bq,copyright,c	版权
+®️	注册商标	zhuce,zc,shangbiao,registered,r	注册商标
+™️	商标	shangbiao,sb,tm,trademark	商标
+♠️	黑桃	heitao,ht,puke,spade	黑桃
+♥️	红桃	hongtao,ht,puke,heart	红桃
+♦️	方块	fangkuai,fk,puke,diamond	方块
+♣️	梅花	meihua,mh,puke,club	梅花
+🀄	红中	hongzhong,hz,majiang,mahjong	麻将,红中
+🃏	大小王	wang,puke,xiaochou,joker,card	扑克,王炸
 
 # === Food & Drinks ===
 🍲	火锅	huoguo,hg,tangguo,tg,zhuguo,hotpot,stew,pot,soup	火锅,干饭
@@ -294,6 +461,35 @@
 🥤	饮料	yinliao,yl,kele,kl,soda,cup,drink
 🧃	果汁	guozhi,gz,he,juice,box
 🥛	牛奶	niunai,nn,nai,milk
+🥯	贝果	beiguo,bg,mianbao,bagel	贝果
+🥨	椒盐卷	jiaoyan,jy,mianbao,pretzel	碱水包
+🧇	华夫饼	huafu,hf,bing,waffle	华夫饼
+🥞	煎饼	jianbing,jb,songbing,pancake	松饼,煎饼
+🥩	牛排	niupai,np,rou,steak,meat	牛排
+🌭	热狗	regou,rg,hotdog	热狗
+🌯	卷饼	juanbing,jb,burrito,wrap	卷饼
+🥙	夹馍	jiamo,jm,pita,falafel	肉夹馍
+🥘	海鲜锅	haixian,hx,guo,paella	大锅菜
+🫕	奶酪锅	nailaoguo,nlg,fondue	奶酪锅
+🥣	麦片碗	maipian,mp,zhou,wan,bowl	喝粥,麦片
+🥗	沙拉	shala,sl,qingshi,jianzhi,salad	沙拉,轻食,减脂
+🍿	爆米花	baomihua,bmh,dianying,chigua,popcorn	爆米花,吃瓜
+🧈	黄油	huangyou,hy,butter	黄油
+🧂	盐罐	yan,yanguan,salt	吃盐,加盐
+🥮	月饼	yuebing,yb,zhongqiu,mooncake	月饼,中秋
+🥠	幸运饼	xingyunbing,xyb,fortune,cookie	幸运饼干
+🍧	刨冰	baobing,bb,bing,shavedice	刨冰
+🍨	圣代	shengdai,sd,bingqilin,icecream	圣代
+🥧	派	pai,tiandian,pie	苹果派
+🍭	棒棒糖	bangbangtang,bbt,tang,lollipop	棒棒糖
+🍮	布丁	buding,bd,tiandian,pudding	布丁
+🍯	蜂蜜	fengmi,fm,tian,honey	蜂蜜
+🫖	茶壶	chahu,ch,hecha,teapot,tea	茶壶,泡茶
+🍾	香槟瓶	xiangbin,xb,kaiping,champagne	开香槟,庆祝
+🍸	鸡尾酒	jiweijiu,jwj,cocktail	鸡尾酒
+🍹	果汁酒	guozhijiu,gzj,tropical,drink	特饮
+🥃	威士忌	weishiji,wsj,jiu,whisky	威士忌
+🧊	冰块	bingkuai,bk,bing,ice,cube	冰块,加冰
 
 # === Animals & Nature ===
 🐱	猫咪	mao,maomi,mm,xiaomao,xm,miao,cat,kitty,meow	猫,猫咪,小猫,猫猫
@@ -305,7 +501,7 @@
 🐨	考拉	kaola,kl,koala
 🐯	老虎	laohu,lh,hu,tiger
 🦁	狮子	shizi,sz,shi,lion
-🐮	奶牛	niu,nainiu,nn,niubi,nb,cow,ox	牛,牛逼
+🐮	奶牛	niu,nainiu,nn,niubi,nb,cow,ox	牛,牛逼,牛马
 🐷	小猪	zhu,xiaozhu,xz,zhutou,pig,oink	猪,小猪,猪头
 🐸	青蛙	qingwa,qw,wa,gua,frog	青蛙,蛙
 🐵	猴子	houzi,hz,hou,monkey
@@ -336,6 +532,45 @@
 🌲	松树	songshu,ss,shu,tree,pine,evergreen
 🍀	四叶草	siyecao,syc,xingyun,xy,clover,luck,fourleaf	幸运,好运,四叶草
 🍁	枫叶	fengye,fy,qiutian,qt,maple,leaf,autumn
+🦈	鲨鱼	shayu,sy,yu,shark	鲨鱼
+🦖	霸王龙	bawanglong,bwl,konglong,trex,dinosaur	恐龙,霸王龙
+🦕	长颈龙	konglong,kl,sauropod,dinosaur	恐龙
+🐊	鳄鱼	eyu,ey,crocodile,alligator	鳄鱼
+🦓	斑马	banma,bm,ma,zebra	斑马
+🦒	长颈鹿	changjinglu,cjl,lu,giraffe	长颈鹿
+🐘	大象	daxiang,dx,xiang,elephant	大象
+🦛	河马	hema,hm,hippo	河马
+🦏	犀牛	xiniu,xn,rhino	犀牛
+🐪	骆驼	luotuo,lt,camel	骆驼
+🦘	袋鼠	daishu,ds,kangaroo	袋鼠
+🦌	梅花鹿	lu,meihualu,mhl,deer	小鹿,梅花鹿
+🐎	骏马	ma,junma,jm,niuma,horse	马,牛马,骏马
+🐐	山羊	shanyang,sy,yang,goat	山羊
+🐑	绵羊	mianyang,my,yang,sheep	绵羊,小羊
+🦙	羊驼	yangtuo,yt,caonima,llama,alpaca	羊驼
+🦔	刺猬	ciwei,cw,hedgehog	刺猬
+🐿️	松鼠	songshu,ss,squirrel	松鼠
+🦇	蝙蝠	bianfu,bf,bat	蝙蝠
+🦜	鹦鹉	yingwu,yw,niao,parrot	鹦鹉
+🦢	天鹅	tiane,te,swan	天鹅
+🦩	火烈鸟	huolieniao,hln,flamingo	火烈鸟
+🦚	孔雀	kongque,kq,peacock	孔雀
+🦅	老鹰	laoying,ly,ying,eagle	老鹰
+🕊️	白鸽	baige,bg,gezi,heping,dove,peace	鸽子,咕咕,和平
+🦞	龙虾	longxia,lx,xiaolongxia,lobster	龙虾,小龙虾
+🦐	鲜虾	xia,xianxia,xx,shrimp	大虾
+🦑	鱿鱼	youyu,yy,wuzei,squid	鱿鱼
+🐚	贝壳	beike,bk,hai,shell	贝壳
+🍄	蘑菇	mogu,mg,mushroom	蘑菇
+🌵	仙人掌	xianrenzhang,xrz,cactus	仙人掌
+🌴	椰子树	yezishu,yzs,dujia,palm,tree	椰子树,度假
+🌳	大树	dashu,ds,shu,senlin,tree	大树,森林
+🪴	盆栽	penzai,pz,zhiwu,plant,pot	盆栽,绿植
+💐	花束	huashu,hs,songhua,bouquet,flower	花束,送花
+🪷	莲花	lianhua,lh,hehua,lotus	莲花,荷花
+🌾	麦穗	maisui,ms,fengshou,rice,sheaf	丰收,稻穗
+🪵	木头	mutou,mt,mu,wood,log	木头
+🪨	石头	shitou,st,yan,rock,stone	石头
 
 # === Weather, Travel & Places ===
 ☀️	晴天	qingtian,qt,taiyang,ty,yangguang,sun,sunny,weather	晴天,太阳,早安
@@ -366,3 +601,37 @@
 🌃	夜景	yejing,yj,wanshang,ws,chengshi,night,city
 🌇	日落	riluo,rl,huanghun,hh,sunset,evening
 🌅	日出	richu,rc,zaoshang,zs,sunrise,morning
+🚇	地铁	ditie,dt,metro,subway	地铁,地铁站,早高峰
+🚄	高铁	gaotie,gt,dongche,train,bullet	高铁,动车
+🚅	动车	dongche,dc,gaotie,shinkansen	动车组
+🚊	轻轨	qinggui,qg,tram	有轨电车
+🛵	电动车	diandongche,ddc,xiaomao,waimai,scooter	电动车,小电驴,外卖
+🏍️	摩托车	motuoche,mtc,moto,motorcycle	摩托车
+🛴	滑板车	huabanche,hbc,scooter	滑板车
+🚑	救护车	jiuhuche,jhc,120,ambulance	救护车
+🚒	消防车	xiaofangche,xfc,119,firetruck	消防车
+🚓	警车	jingche,jc,110,police,car	警车
+🚚	货车	huoche,hc,kuaidi,wuliu,truck,delivery	快递,货车,物流
+🚜	拖拉机	tuolaji,tlj,tractor	拖拉机
+🚁	直升机	zhishengji,zsj,helicopter	直升机
+🛶	独木舟	dumuzhou,dmz,huachuan,canoe	划船
+⛵	帆船	fanchuan,fc,chuan,sailboat	帆船
+🚤	快艇	kuaiting,kt,speedboat	快艇
+🛳️	邮轮	youlun,yl,dujia,cruise,ship	邮轮
+🛸	飞碟	feidie,fd,ufo,alien	飞碟
+⛺	帐篷	zhangpeng,zp,luying,tent,camp	露营,帐篷
+🏕️	露营地	luying,ly,camping,camp	露营地,野营
+🏔️	雪山	xueshan,xs,shan,snowmountain	雪山
+🌋	火山	huoshan,hs,volcano	火山
+🏝️	海岛	haidao,hd,dujia,island	海岛,度假
+🏜️	沙漠	shamo,sm,desert	沙漠
+🏟️	体育馆	tiyuguan,tyg,yanchanghui,stadium	体育场,演唱会
+🏛️	博物馆	bowuguan,bwg,museum,classic	博物馆
+🏗️	工地	gongdi,gd,jianzhu,construction	施工中,工地
+🗼	铁塔	tieta,tt,tower	铁塔
+🗽	自由女神	ziyounvshen,zyns,statue	自由女神
+⛩️	神社	shenshe,ss,niaoju,shrine,torii	鸟居
+🏰	城堡	chengbao,cb,castle	城堡,乐园
+🎡	摩天轮	motianlun,mtl,ferris,wheel	摩天轮
+🎢	过山车	guoshanche,gsc,rollercoaster	过山车
+🎠	旋转木马	xuanzhuanmuma,xzmm,carousel	旋转木马

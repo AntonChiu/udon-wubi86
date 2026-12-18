@@ -147,6 +147,8 @@ KeyAction WubiEngine::toggle_mode() {
         commit = buffer_;
         buffer_.clear();
         candidates_.clear();
+        exact_text_count_ = 0;
+        user_exact_count_ = 0;
         highlight_index_ = 0;
         page_index_ = 0;
         emoji_category_ = 0;
@@ -170,6 +172,8 @@ KeyAction WubiEngine::reset_composition(bool commit_raw) {
     }
     buffer_.clear();
     candidates_.clear();
+    exact_text_count_ = 0;
+    user_exact_count_ = 0;
     highlight_index_ = 0;
     page_index_ = 0;
     emoji_category_ = 0;
@@ -180,6 +184,8 @@ KeyAction WubiEngine::reset_composition(bool commit_raw) {
 KeyAction WubiEngine::on_focus_lost() {
     buffer_.clear();
     candidates_.clear();
+    exact_text_count_ = 0;
+    user_exact_count_ = 0;
     highlight_index_ = 0;
     page_index_ = 0;
     emoji_category_ = 0;
@@ -209,13 +215,17 @@ KeyAction WubiEngine::select_candidate(size_t local_idx) {
     const size_t page_sz = effective_page_size();
     const size_t abs_idx = page_index_ * page_sz + local_idx;
     if (abs_idx < candidates_.size()) {
+        const bool was_emoji = is_emoji_grid_mode() || candidates_[abs_idx].is_emoji_assoc;
+        maybe_record_collision_choice(abs_idx);
         std::string commit = candidates_[abs_idx].text;
         buffer_.clear();
         candidates_.clear();
+        exact_text_count_ = 0;
+        user_exact_count_ = 0;
         highlight_index_ = 0;
         page_index_ = 0;
         emoji_category_ = 0;
-        return build_action(true, std::move(commit));
+        return build_action(true, std::move(commit), {}, was_emoji);
     }
     return build_action(true);
 }
@@ -264,6 +274,8 @@ KeyAction WubiEngine::set_emoji_category(size_t cat_idx) {
 void WubiEngine::refresh_candidates() {
     if (buffer_.empty()) {
         candidates_.clear();
+        exact_text_count_ = 0;
+        user_exact_count_ = 0;
         highlight_index_ = 0;
         page_index_ = 0;
         return;
@@ -337,6 +349,8 @@ KeyAction WubiEngine::handle_key(uint32_t vk,
                 commit += candidates_[0].text;
                 buffer_.clear();
                 candidates_.clear();
+                exact_text_count_ = 0;
+                user_exact_count_ = 0;
                 highlight_index_ = 0;
                 page_index_ = 0;
             }
@@ -352,8 +366,9 @@ KeyAction WubiEngine::handle_key(uint32_t vk,
 
         if (vk == static_cast<uint32_t>(KeyCode::Space)) {
             last_key_was_digit_ = false;
-            std::string commit = commit_selected_or_clear();
-            return build_action(true, std::move(commit));
+            bool was_emoji = false;
+            std::string commit = commit_selected_or_clear(&was_emoji);
+            return build_action(true, std::move(commit), {}, was_emoji);
         }
 
         if (lower >= '1' && lower <= static_cast<char>('0' + max_digit)) {
@@ -363,12 +378,15 @@ KeyAction WubiEngine::handle_key(uint32_t vk,
         if (vk == static_cast<uint32_t>(KeyCode::Return)) {
             last_key_was_digit_ = false;
             if (in_grid && !candidates_.empty()) {
-                std::string commit = commit_selected_or_clear();
-                return build_action(true, std::move(commit));
+                bool was_emoji = false;
+                std::string commit = commit_selected_or_clear(&was_emoji);
+                return build_action(true, std::move(commit), {}, was_emoji);
             }
             std::string commit = buffer_;
             buffer_.clear();
             candidates_.clear();
+            exact_text_count_ = 0;
+            user_exact_count_ = 0;
             highlight_index_ = 0;
             page_index_ = 0;
             emoji_category_ = 0;
@@ -379,6 +397,8 @@ KeyAction WubiEngine::handle_key(uint32_t vk,
             last_key_was_digit_ = false;
             buffer_.clear();
             candidates_.clear();
+            exact_text_count_ = 0;
+            user_exact_count_ = 0;
             highlight_index_ = 0;
             page_index_ = 0;
             emoji_category_ = 0;
@@ -483,6 +503,8 @@ KeyAction WubiEngine::handle_key(uint32_t vk,
 
 void WubiEngine::query_candidates() {
     candidates_.clear();
+    exact_text_count_ = 0;
+    user_exact_count_ = 0;
     highlight_index_ = 0;
     page_index_ = 0;
 
@@ -546,6 +568,7 @@ void WubiEngine::query_candidates() {
             candidates_.push_back(Candidate{u.phrase, "", true, 0xFFFFFFFFu});
         }
     }
+    user_exact_count_ = candidates_.size();
 
     // 2. System binary dictionary O(1) lookup
     if (buffer_.size() <= 4) {
@@ -560,11 +583,39 @@ void WubiEngine::query_candidates() {
         }
     }
 
+    exact_text_count_ = candidates_.size();
+
+    // 2.2. Dynamic collision frequency re-ranking (for 2~4 code system collisions only; preserves user phrases & 1-code JianMa)
+    if (config_.enable_dynamic_freq &&
+        freq_store_ &&
+        buffer_.size() >= 2 &&
+        exact_text_count_ >= 2 &&
+        exact_text_count_ > user_exact_count_) {
+        std::stable_sort(
+            candidates_.begin() + static_cast<ptrdiff_t>(user_exact_count_),
+            candidates_.begin() + static_cast<ptrdiff_t>(exact_text_count_),
+            [&](const Candidate& a, const Candidate& b) {
+                const auto fa = freq_store_->lookup(buffer_, a.text);
+                const auto fb = freq_store_->lookup(buffer_, b.text);
+                const bool ha = fa.has_value() && fa->count > 0;
+                const bool hb = fb.has_value() && fb->count > 0;
+                if (ha != hb) {
+                    return ha > hb;
+                }
+                if (!ha) {
+                    return false;
+                }
+                if (fa->count != fb->count) {
+                    return fa->count > fb->count;
+                }
+                return fa->last_tick > fb->last_tick;
+            });
+    }
+
     // 2.5. Inline Emoji associations for 2~4 code exact matches (after exact text, before ~ prefix completions)
-    const size_t exact_text_count = candidates_.size();
-    if (aux_dict_ && config_.enable_emoji_association && buffer_.size() >= 2 && exact_text_count > 0) {
+    if (aux_dict_ && config_.enable_emoji_association && buffer_.size() >= 2 && exact_text_count_ > 0) {
         constexpr size_t kMaxEmojiAssoc = 2;
-        const size_t scan_limit = std::min<size_t>(exact_text_count, 10);
+        const size_t scan_limit = std::min<size_t>(exact_text_count_, 10);
         size_t added_emojis = 0;
         for (size_t i = 0; i < scan_limit && added_emojis < kMaxEmojiAssoc; ++i) {
             const auto hits = aux_dict_->lookup_emoji_for_word(
@@ -614,14 +665,38 @@ void WubiEngine::query_candidates() {
     }
 }
 
-std::string WubiEngine::commit_selected_or_clear() {
+void WubiEngine::maybe_record_collision_choice(size_t abs_idx) {
+    if (!config_.enable_dynamic_freq || !freq_store_ || abs_idx >= candidates_.size()) {
+        return;
+    }
+    if (is_emoji_grid_mode() || candidates_[abs_idx].is_emoji_assoc) {
+        return;
+    }
+    if (buffer_.size() < 2 || buffer_[0] == 'z' || buffer_.find('z') != std::string::npos) {
+        return;
+    }
+    if (exact_text_count_ < 2 || abs_idx < user_exact_count_ || abs_idx >= exact_text_count_) {
+        return;
+    }
+    freq_store_->record(buffer_, candidates_[abs_idx].text);
+}
+
+std::string WubiEngine::commit_selected_or_clear(bool* out_was_emoji) {
     std::string commit;
+    bool was_emoji = false;
     if (!candidates_.empty()) {
         const size_t idx = std::min(highlight_index_, candidates_.size() - 1);
+        was_emoji = is_emoji_grid_mode() || candidates_[idx].is_emoji_assoc;
+        maybe_record_collision_choice(idx);
         commit = candidates_[idx].text;
+    }
+    if (out_was_emoji) {
+        *out_was_emoji = was_emoji;
     }
     buffer_.clear();
     candidates_.clear();
+    exact_text_count_ = 0;
+    user_exact_count_ = 0;
     highlight_index_ = 0;
     page_index_ = 0;
     emoji_category_ = 0;
@@ -661,7 +736,10 @@ std::string WubiEngine::map_punctuation(char ascii) {
     }
 }
 
-KeyAction WubiEngine::build_action(bool consumed, std::string commit_text, std::string toast) const {
+KeyAction WubiEngine::build_action(bool consumed,
+                                     std::string commit_text,
+                                     std::string toast,
+                                     bool committed_emoji) const {
     const size_t page_sz = effective_page_size();
     KeyAction act;
     act.consumed = consumed;
@@ -675,6 +753,7 @@ KeyAction WubiEngine::build_action(bool consumed, std::string commit_text, std::
     act.chinese_mode = chinese_mode_;
     act.chinese_punctuation = chinese_punctuation_;
     act.is_emoji_grid = is_emoji_grid_mode();
+    act.committed_emoji = committed_emoji;
     act.emoji_category = emoji_category_;
     act.status_toast = std::move(toast);
 

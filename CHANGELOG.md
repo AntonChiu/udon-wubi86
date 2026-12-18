@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-18
+
+### 新增
+
+- **精选现代高频词库**：新增 `data/extra/modern_curated.txt`（1,013 条 AI/开发、日常口语与生活高频词，如 `提示词`、`算力`、`智能体`、`深色模式`、`破防`、`躺平`、`打工人`、`预制菜` 等），编译时自动算码并按最高优先级进入四码槽位，不改变 1～3 码简码顺序。
+- **扩充 Emoji 与实用符号表**：`data/emoji.txt` 从 348 条扩充至 617 条（保持 9 分类零重复），补齐常用情绪/生活/节庆表情（如 `🤡`、`💀`、`🧧`、`🧱`、`🛏️`、`💊`、`🐎`）、状态圆点（`🔴🟠🟡🟢🔵🟣⚫⚪`）及五笔常用符号（`→ ← ↑ ↓ ✓ ✗ ★ ☆ ①~⑩ ℃ ± × ÷ ≈ ≠ ≤ ≥ ∞`），同步扩充中文联想触发词。
+- **Emoji 最近使用（MRU）与自定义扩展**：`zv` 网格「热门」分页自动置顶最近使用的最多 24 个 Emoji（持久化到 `emoji_mru.txt`）；支持在个人词库同目录放置 `user_emoji.txt` 自定义表情/颜文字联想（支持 `触发词=颜文字` 简写与 TSV 格式，500ms 热重载并随同步目录多机同步）。
+- **可选重码动态调频**：新增 `FreqStore`（`user_freq.txt`，500ms 热重载），工作台「输入与同步设置」页新增独立开关，**默认关闭**以保持五笔盲打固定词序，有需要时可手动开启。
+
+### 优化
+
+- **词库降噪与权重分层**：升级 `tools/compile_dict.py`，清除旧语料约 4 万条低质碎片与论坛噪声词，修复极点词库权重钳位扁平化问题，使 `状态栏`、`点赞`、`公众号`、`弹幕`、`笑死` 等现代高频词在四码槽位稳居首位。
+
 ## [1.0.2] - 2026-12-15
 
 ### 新增
@@ -49,7 +62,8 @@
 - 修复全局 `Shift` / `CapsLock` 切换在 Chromium、Electron 与 Win32 宿主中的触发与状态同步问题，并补充 AppContainer 命名管道权限。
 - 修复中文环境 MSVC `/showIncludes` 导致的增量编译残留、`uninstall -> reinstall -> reboot` 误删新版 DLL，以及英文 CI Runner 下 `compile_dict.py` 输出中文的 `cp1252` 编码异常。
 
-[Unreleased]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/AntonChiu/udon-wubi86/releases/tag/v1.0.0

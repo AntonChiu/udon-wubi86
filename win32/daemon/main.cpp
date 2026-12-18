@@ -20,6 +20,7 @@
 #include "wubi/aux_dict.hpp"
 #include "wubi/dict_format.hpp"
 #include "wubi/engine.hpp"
+#include "wubi/freq_store.hpp"
 #include "wubi/user_dict.hpp"
 
 #include <atomic>
@@ -39,6 +40,8 @@ struct DaemonState {
     wubi::BinaryDict dict;
     wubi::AuxDict aux_dict;
     wubi::UserDict user_dict;
+    wubi::FreqStore freq_store;
+    std::filesystem::path emoji_mru_path;
     std::unique_ptr<wubi::WubiEngine> engine;
     std::mutex mutex;
     HWND host_hwnd = nullptr;
@@ -48,6 +51,18 @@ struct DaemonState {
     wubi::KeyAction last_action;
     std::atomic<bool> running{true};
 };
+
+void persist_post_action(DaemonState& state, const wubi::KeyAction& act) {
+    if (act.committed_emoji && !act.commit_text.empty()) {
+        state.aux_dict.record_emoji_use(act.commit_text);
+        if (!state.emoji_mru_path.empty()) {
+            state.aux_dict.save_emoji_mru(state.emoji_mru_path);
+        }
+    }
+    if (state.freq_store.is_dirty() && !state.freq_store.loaded_path().empty()) {
+        state.freq_store.save(state.freq_store.loaded_path());
+    }
+}
 
 wubi::ipc::Response action_to_response(const wubi::KeyAction& act) {
     wubi::ipc::Response resp;
@@ -244,6 +259,7 @@ wubi::ipc::Response handle_ipc_request(DaemonState& state, const wubi::ipc::Requ
             }
             act = state.engine->handle_key(req.vk, req.ascii, shift, ctrl, alt, caps_lock, after_digit);
             state.last_action = act;
+            persist_post_action(state, act);
             if (act.consumed) {
                 post_candidate_update(state, act);
             }
@@ -541,6 +557,19 @@ int run_headless_smoke_test() {
         check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::FocusLost}, resp));
     }
 
+    // Verify udsu ranks 状态栏 #1 via IPC
+    {
+        for (char ch : std::string_view("udsu")) {
+            wubi::ipc::Request kr;
+            kr.type = wubi::ipc::MsgType::KeyEvent;
+            kr.vk = static_cast<uint32_t>(ch - 'a' + 'A');
+            kr.ascii = ch;
+            check_resp(pipe_roundtrip(kSmokePipe, kr, resp) && resp.consumed);
+        }
+        check_resp(resp.preedit == "udsu" && !resp.candidates.empty() && resp.candidates[0].text == "状态栏");
+        check_resp(pipe_roundtrip(kSmokePipe, wubi::ipc::Request{wubi::ipc::MsgType::FocusLost}, resp));
+    }
+
     // Verify SharedModeWriter / SharedModeReader synchronization (full snapshot + graceful close/reopen)
     {
         constexpr wchar_t kSmokeSharedMode[] = L"Local\\UdonWubi86_SmokeTest_ModeState";
@@ -653,8 +682,13 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     state.user_dict.load(user_path, state.dict, nullptr);
     state.aux_dict.load_pinyin(wubi::win::resolve_aux_data_path(L"pinyin.txt"), nullptr);
     state.aux_dict.load_emoji(wubi::win::resolve_aux_data_path(L"emoji.txt"), nullptr);
+    state.aux_dict.load_user_emoji(wubi::win::resolve_user_emoji_path(user_path), nullptr);
+    state.emoji_mru_path = wubi::win::resolve_emoji_mru_path();
+    state.aux_dict.load_emoji_mru(state.emoji_mru_path);
+    state.freq_store.load(wubi::win::resolve_user_freq_path(user_path), nullptr);
     state.engine = std::make_unique<wubi::WubiEngine>(
         state.dict, state.user_dict, wubi::EngineConfig{}, &state.aux_dict);
+    state.engine->set_freq_store(&state.freq_store);
 
     wubi::win::CandidateWindow cand_win;
     if (!cand_win.create(hInst)) {
@@ -665,7 +699,16 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
 
     wubi::win::StatusBarWindow status_bar;
     wubi::win::TrayAndManager tray_mgr(
-        hInst, state.dict, state.user_dict, state.aux_dict, *state.engine, state.mutex, cand_win, status_bar);
+        hInst,
+        state.dict,
+        state.user_dict,
+        state.aux_dict,
+        state.freq_store,
+        state.emoji_mru_path,
+        *state.engine,
+        state.mutex,
+        cand_win,
+        status_bar);
     if (!status_bar.create(hInst, tray_mgr.status_bar_callbacks())) {
         MessageBoxW(nullptr, L"无法初始化悬浮输入法栏", L"乌冬五笔86", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);

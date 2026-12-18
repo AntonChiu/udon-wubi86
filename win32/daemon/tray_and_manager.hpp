@@ -15,6 +15,7 @@
 #include "wubi/aux_dict.hpp"
 #include "wubi/dict_format.hpp"
 #include "wubi/engine.hpp"
+#include "wubi/freq_store.hpp"
 #include "wubi/user_dict.hpp"
 
 #include <commctrl.h>
@@ -49,7 +50,9 @@ public:
     TrayAndManager(HINSTANCE hInst,
                    const BinaryDict& dict,
                    UserDict& user_dict,
-                   const AuxDict& aux_dict,
+                   AuxDict& aux_dict,
+                   FreqStore& freq_store,
+                   std::filesystem::path emoji_mru_path,
                    WubiEngine& engine,
                    std::mutex& engine_mutex,
                    CandidateWindow& cand_win,
@@ -112,7 +115,9 @@ private:
     HINSTANCE hinst_ = nullptr;
     const BinaryDict& dict_;
     UserDict& user_dict_;
-    const AuxDict& aux_dict_;
+    AuxDict& aux_dict_;
+    FreqStore& freq_store_;
+    std::filesystem::path emoji_mru_path_;
     WubiEngine& engine_;
     std::mutex& engine_mutex_;
     CandidateWindow& cand_win_;
@@ -169,6 +174,7 @@ private:
     HWND mgr_chk_z_pinyin_ = nullptr;
     HWND mgr_chk_emoji_ = nullptr;
     HWND mgr_chk_emoji_assoc_ = nullptr;
+    HWND mgr_chk_dynamic_freq_ = nullptr;
     HWND mgr_chk_fullscreen_hide_ = nullptr;
     HWND mgr_edit_sync_path_ = nullptr;
     bool pg_shift_alone_ = false;

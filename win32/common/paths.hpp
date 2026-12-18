@@ -231,4 +231,22 @@ inline std::filesystem::path resolve_user_phrases_path() {
     return resolve_default_user_phrases_path();
 }
 
+inline std::filesystem::path resolve_user_emoji_path(const std::filesystem::path& user_phrases_path) {
+    if (!user_phrases_path.empty() && !user_phrases_path.parent_path().empty()) {
+        return user_phrases_path.parent_path() / L"user_emoji.txt";
+    }
+    return resolve_config_dir() / L"user_emoji.txt";
+}
+
+inline std::filesystem::path resolve_user_freq_path(const std::filesystem::path& user_phrases_path) {
+    if (!user_phrases_path.empty() && !user_phrases_path.parent_path().empty()) {
+        return user_phrases_path.parent_path() / L"user_freq.txt";
+    }
+    return resolve_config_dir() / L"user_freq.txt";
+}
+
+inline std::filesystem::path resolve_emoji_mru_path() {
+    return resolve_config_dir() / L"emoji_mru.txt";
+}
+
 } // namespace wubi::win

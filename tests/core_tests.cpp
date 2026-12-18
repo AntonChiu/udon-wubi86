@@ -2,12 +2,14 @@
 #include "wubi/dict_format.hpp"
 #include "wubi/encoder.hpp"
 #include "wubi/engine.hpp"
+#include "wubi/freq_store.hpp"
 #include "wubi/user_dict.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -95,7 +97,31 @@ int main(int argc, char** argv) {
             }
         }
         CHECK(has_zhuangtailan);
-        std::cout << "[PASS] Auto-encoding & enriched default dict (哈基米->kaoy, 乌冬五笔->qtgt, 状态栏->udsu)\n";
+
+        // Curated modern phrases rank #1 in their 4-code slots
+        auto check_top1 = [&](std::string_view code, std::string_view expected) {
+            const auto ents = dict.lookup_exact(code);
+            return !ents.empty() && dict.get_text(ents[0]) == expected;
+        };
+        CHECK(check_top1("udsu", "状态栏"));
+        CHECK(check_top1("hktf", "点赞"));
+        CHECK(check_top1("wwkg", "公众号"));
+        CHECK(check_top1("xuaj", "弹幕"));
+        CHECK(check_top1("ttgq", "笑死"));
+        CHECK(check_top1("rfyn", "提示词"));
+        CHECK(check_top1("tmgu", "躺平"));
+        CHECK(check_top1("dhby", "破防"));
+        CHECK(check_top1("thlt", "算力"));
+        const auto iqsa_ents = dict.lookup_exact("iqsa");
+        bool has_dark_mode = false;
+        for (const auto& e : iqsa_ents) {
+            if (dict.get_text(e) == "深色模式") {
+                has_dark_mode = true;
+                break;
+            }
+        }
+        CHECK(has_dark_mode);
+        std::cout << "[PASS] Auto-encoding & curated modern dict ranking (状态栏, 点赞, 公众号, 弹幕, 笑死, 提示词, 躺平, 破防, 算力)\n";
     }
 
     // 2. Custom phrase workflow + WubiEngine state machine
@@ -457,18 +483,29 @@ int main(int argc, char** argv) {
             const auto e_xin = aux_dict.lookup_emoji_for_word("新", 4);
             CHECK(e_xin.empty());
 
-            // ttgq -> [乱系列, 笑死, 😂, 🤣], pressing '3' commits 😂
-            auto ttgq = type_seq(engine, "ttgq");
-            CHECK(ttgq.consumed && ttgq.preedit == "ttgq");
-            CHECK(ttgq.page_candidates.size() >= 4);
-            CHECK(ttgq.page_candidates[0].text == "乱系列" && !ttgq.page_candidates[0].is_emoji_assoc);
-            CHECK(ttgq.page_candidates[1].text == "笑死" && !ttgq.page_candidates[1].is_emoji_assoc);
-            CHECK(ttgq.page_candidates[2].text == "😂" && ttgq.page_candidates[2].is_emoji_assoc &&
-                  ttgq.page_candidates[2].code_hint.empty());
-            CHECK(ttgq.page_candidates[3].text == "🤣" && ttgq.page_candidates[3].is_emoji_assoc &&
-                  ttgq.page_candidates[3].code_hint.empty());
-            auto ttgq_pick = engine.handle_key('3', '3', false, false, false);
-            CHECK(ttgq_pick.consumed && ttgq_pick.commit_text == "😂" && !engine.has_composition());
+            // ttgq now has unique 4-code match "笑死" -> auto-commits when auto_commit_unique_at_4=true
+            auto ttgq_auto = type_seq(engine, "ttgq");
+            CHECK(ttgq_auto.consumed && ttgq_auto.commit_text == "笑死" && !engine.has_composition());
+
+            // With auto_commit_unique_at_4=false, ttgq shows [笑死, 😂, 🤣] and '2' commits 😂 with committed_emoji=true
+            {
+                wubi::EngineConfig cfg = engine.config();
+                cfg.auto_commit_unique_at_4 = false;
+                engine.set_config(cfg);
+                auto ttgq = type_seq(engine, "ttgq");
+                CHECK(ttgq.consumed && ttgq.preedit == "ttgq");
+                CHECK(ttgq.page_candidates.size() == 3);
+                CHECK(ttgq.page_candidates[0].text == "笑死" && !ttgq.page_candidates[0].is_emoji_assoc);
+                CHECK(ttgq.page_candidates[1].text == "😂" && ttgq.page_candidates[1].is_emoji_assoc &&
+                      ttgq.page_candidates[1].code_hint.empty());
+                CHECK(ttgq.page_candidates[2].text == "🤣" && ttgq.page_candidates[2].is_emoji_assoc &&
+                      ttgq.page_candidates[2].code_hint.empty());
+                auto ttgq_pick = engine.handle_key('2', '2', false, false, false);
+                CHECK(ttgq_pick.consumed && ttgq_pick.commit_text == "😂" &&
+                      ttgq_pick.committed_emoji && !engine.has_composition());
+                cfg.auto_commit_unique_at_4 = true;
+                engine.set_config(cfg);
+            }
 
             // ajj -> [草, 𢀘, 🌿, ~...], pressing '3' commits 🌿
             auto ajj = type_seq(engine, "ajj");
@@ -546,9 +583,120 @@ int main(int argc, char** argv) {
             CHECK(ajj_on.page_candidates.size() >= 3 && ajj_on.page_candidates[2].text == "🌿" &&
                   ajj_on.page_candidates[2].is_emoji_assoc);
             engine.reset_composition();
+
+            // Expanded emoji & practical symbol coverage
+            const auto e_niuma = aux_dict.lookup_emoji_for_word("牛马", 4);
+            CHECK(e_niuma.size() >= 2 && e_niuma[0].text == "🐮" && e_niuma[1].text == "🐎");
+            const auto e_banzhuan = aux_dict.lookup_emoji_for_word("搬砖", 4);
+            CHECK(!e_banzhuan.empty() && e_banzhuan[0].text == "🧱");
+            const auto e_tangping = aux_dict.lookup_emoji_for_word("躺平", 4);
+            CHECK(!e_tangping.empty() && e_tangping[0].text == "🛏️");
+            const auto e_arrow = aux_dict.lookup_emoji_for_word("箭头", 4);
+            CHECK(e_arrow.size() >= 2 && e_arrow[0].text == "→" && e_arrow[1].text == "←");
+            const auto e_celsius = aux_dict.lookup_emoji_for_word("摄氏度", 4);
+            CHECK(!e_celsius.empty() && e_celsius[0].text == "℃");
+            CHECK(!aux_dict.lookup_emoji("kulou", 5).empty());
+            CHECK(!aux_dict.lookup_emoji("hongbao", 5).empty());
+
+            // Emoji MRU persistence & category 0 deduplication
+            const auto temp_mru = std::filesystem::temp_directory_path() / "udon_test_emoji_mru.txt";
+            std::filesystem::remove(temp_mru);
+            aux_dict.record_emoji_use("🧱");
+            aux_dict.record_emoji_use("🤡");
+            aux_dict.record_emoji_use("🧱");
+            CHECK(aux_dict.save_emoji_mru(temp_mru));
+            wubi::AuxDict aux_mru;
+            CHECK(aux_mru.load_emoji(emoji_path, &err));
+            CHECK(aux_mru.load_emoji_mru(temp_mru));
+            CHECK(aux_mru.emoji_mru().size() == 2 && aux_mru.emoji_mru()[0] == "🧱" &&
+                  aux_mru.emoji_mru()[1] == "🤡");
+            const auto cat0_mru = aux_mru.lookup_emoji_by_category(0, 40);
+            CHECK(cat0_mru.size() >= 2 && cat0_mru[0].text == "🧱" && cat0_mru[1].text == "🤡");
+            size_t brick_count = 0;
+            for (const auto& h : cat0_mru) {
+                if (h.text == "🧱") ++brick_count;
+            }
+            CHECK(brick_count == 1);
+            std::filesystem::remove(temp_mru);
+
+            // user_emoji.txt shorthand + TSV + hot reload + priority over system triggers
+            const auto temp_uemoji = std::filesystem::temp_directory_path() / "udon_test_user_emoji.txt";
+            std::filesystem::remove(temp_uemoji);
+            {
+                std::ofstream out(temp_uemoji, std::ios::binary);
+                out << "掀桌=(╯°□°）╯︵ ┻━┻\n";
+                out << "🫠\t融化自定义\trh\t笑死\n";
+            }
+            CHECK(aux_mru.load_user_emoji(temp_uemoji, &err));
+            const auto e_xz = aux_mru.lookup_emoji_for_word("掀桌", 2);
+            CHECK(e_xz.size() == 1 && e_xz[0].text == "(╯°□°）╯︵ ┻━┻");
+            const auto e_override = aux_mru.lookup_emoji_for_word("笑死", 3);
+            CHECK(!e_override.empty() && e_override[0].text == "🫠");
+            // Modifying user_emoji.txt (or removing) updates on reload_user_emoji_if_changed
+            std::filesystem::remove(temp_uemoji);
+            CHECK(aux_mru.reload_user_emoji_if_changed(temp_uemoji));
+            CHECK(aux_mru.lookup_emoji_for_word("掀桌", 2).empty());
+
+            // FreqStore + WubiEngine dynamic collision frequency (default OFF for fixed touch-typing order)
+            const auto temp_freq = std::filesystem::temp_directory_path() / "udon_test_freq.txt";
+            std::filesystem::remove(temp_freq);
+            wubi::FreqStore freq_store;
+            CHECK(freq_store.load(temp_freq, &err));
+            engine.set_freq_store(&freq_store);
+
+            // Default OFF: picking #2 (容器) does NOT record or reorder pwkk
+            CHECK(!engine.config().enable_dynamic_freq);
+            auto pw_def1 = type_seq(engine, "pwkk");
+            CHECK(pw_def1.page_candidates.size() >= 2);
+            CHECK(pw_def1.page_candidates[0].text == "窗口" && pw_def1.page_candidates[1].text == "容器");
+            auto pick_def = engine.select_candidate(1);
+            CHECK(pick_def.consumed && pick_def.commit_text == "容器");
+            CHECK(!freq_store.is_dirty());
+            auto pw_def2 = type_seq(engine, "pwkk");
+            CHECK(pw_def2.page_candidates.size() >= 2);
+            CHECK(pw_def2.page_candidates[0].text == "窗口" && pw_def2.page_candidates[1].text == "容器");
+            engine.reset_composition();
+
+            // Opt-in ON: pwkk has collision [窗口, 容器, ...] -> pick #2 (容器), then next pwkk ranks 容器 #1
+            cfg.enable_dynamic_freq = true;
+            engine.set_config(cfg);
+            auto pw1 = type_seq(engine, "pwkk");
+            CHECK(pw1.page_candidates.size() >= 2);
+            CHECK(pw1.page_candidates[0].text == "窗口" && pw1.page_candidates[1].text == "容器");
+            auto pick_rq = engine.select_candidate(1);
+            CHECK(pick_rq.consumed && pick_rq.commit_text == "容器" && !pick_rq.committed_emoji);
+            CHECK(freq_store.is_dirty());
+            CHECK(freq_store.save(temp_freq, &err));
+            CHECK(!freq_store.is_dirty());
+
+            auto pw2 = type_seq(engine, "pwkk");
+            CHECK(pw2.page_candidates.size() >= 2);
+            CHECK(pw2.page_candidates[0].text == "容器" && pw2.page_candidates[1].text == "窗口");
+            engine.reset_composition();
+
+            // 1-code JianMa ('g') is unaffected by dynamic frequency
+            auto g_dyn = type_seq(engine, "g");
+            CHECK(!g_dyn.page_candidates.empty() && g_dyn.page_candidates[0].text == "一");
+            engine.reset_composition();
+
+            // Disabling enable_dynamic_freq restores original static order
+            cfg.enable_dynamic_freq = false;
+            engine.set_config(cfg);
+            auto pw_off = type_seq(engine, "pwkk");
+            CHECK(pw_off.page_candidates.size() >= 2);
+            CHECK(pw_off.page_candidates[0].text == "窗口" && pw_off.page_candidates[1].text == "容器");
+            engine.reset_composition();
+
+            // FreqStore reload from disk preserves counts
+            wubi::FreqStore freq_reloaded;
+            CHECK(freq_reloaded.load(temp_freq, &err));
+            const auto rq_stat = freq_reloaded.lookup("pwkk", "容器");
+            CHECK(rq_stat.has_value() && rq_stat->count == 1);
+            engine.set_freq_store(nullptr);
+            std::filesystem::remove(temp_freq);
         }
 
-        std::cout << "[PASS] AuxDict leading-z Pinyin reverse lookup, zv Emoji mode, inline Emoji association & non-leading wildcard\n";
+        std::cout << "[PASS] AuxDict leading-z Pinyin reverse lookup, zv Emoji mode, inline Emoji association, MRU, user_emoji & dynamic freq\n";
     }
 
     // 3. Persistence reload
