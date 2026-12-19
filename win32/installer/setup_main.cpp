@@ -35,7 +35,7 @@
 
 namespace {
 
-constexpr wchar_t kAppTitle[] = L"乌冬五笔86 安装程序";
+constexpr wchar_t kAppTitle[] = L"乌鸫五笔86 安装程序";
 constexpr wchar_t kSetupClass[] = L"UdonWubi86_SetupWindow";
 constexpr wchar_t kInstallSubdir[] = L"UdonWubi86";
 constexpr wchar_t kSetupExeName[] = L"UdonWubi86-Setup.exe";
@@ -596,7 +596,7 @@ bool perform_install(HWND ui_hwnd, std::wstring& summary_out) {
         const std::wstring daemon_exe = (install_dir / L"Wubi86Daemon.exe").wstring();
         const std::wstring uninst_cmd = L"\"" + self_dst.wstring() + L"\" --uninstall";
         const std::wstring ver_w = utf8_to_wide(UDON_VERSION);
-        set_sz(L"DisplayName", L"乌冬五笔86");
+        set_sz(L"DisplayName", L"乌鸫五笔86");
         set_sz(L"DisplayVersion", ver_w);
         set_sz(L"Publisher", L"UdonWubi86");
         set_sz(L"InstallLocation", install_dir.wstring());
@@ -636,7 +636,7 @@ bool perform_install(HWND ui_hwnd, std::wstring& summary_out) {
         }
     }
 
-    post_progress(ui_hwnd, 96, L"正在启动乌冬五笔86...");
+    post_progress(ui_hwnd, 96, L"正在启动乌鸫五笔86...");
     post_log(ui_hwnd, L"[6/6] 启动 Wubi86Daemon.exe...");
     const std::wstring daemon_exe = (install_dir / L"Wubi86Daemon.exe").wstring();
     if (!launch_deelevated(daemon_exe, L"--background", install_dir.wstring())) {
@@ -644,7 +644,7 @@ bool perform_install(HWND ui_hwnd, std::wstring& summary_out) {
     }
 
     post_progress(ui_hwnd, 100, L"安装完成！");
-    summary_out = L"安装成功！按 Win + Space 切换到「乌冬五笔86」即可打字。\r\n"
+    summary_out = L"安装成功！按 Win + Space 切换到「乌鸫五笔86」即可打字。\r\n"
                   L"快捷键 Ctrl + Alt + A 可随时添加自定义词组。";
     return true;
 }
@@ -706,7 +706,7 @@ bool perform_uninstall(HWND ui_hwnd, std::wstring& summary_out) {
 
     post_progress(ui_hwnd, 100, L"卸载完成");
     const auto user_dict = get_user_phrases_path();
-    summary_out = L"已卸载乌冬五笔86。\r\n您的个人词库已安全保留：\r\n" + user_dict.wstring();
+    summary_out = L"已卸载乌鸫五笔86。\r\n您的个人词库已安全保留：\r\n" + user_dict.wstring();
     return true;
 }
 
@@ -799,7 +799,7 @@ LRESULT CALLBACK setup_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (id == ID_BTN_PRIMARY || id == ID_BTN_UNINSTALL) {
             const bool is_uninstall = (id == ID_BTN_UNINSTALL);
             if (is_uninstall &&
-                MessageBoxW(hwnd, L"确定要卸载「乌冬五笔86」吗？（您的个人词库将会保留）",
+                MessageBoxW(hwnd, L"确定要卸载「乌鸫五笔86」吗？（您的个人词库将会保留）",
                             kAppTitle, MB_YESNO | MB_ICONQUESTION) != IDYES) {
                 return 0;
             }
@@ -991,7 +991,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
 
     HWND lbl_head = CreateWindowExW(
         0, L"STATIC",
-        do_uninstall ? L"卸载 乌冬五笔86" : (st.already_installed ? L"升级 乌冬五笔86 (保留个人词库)" : L"安装 乌冬五笔86 输入法"),
+        do_uninstall ? L"卸载 乌鸫五笔86" : (st.already_installed ? L"升级 乌鸫五笔86 (保留个人词库)" : L"安装 乌鸫五笔86 输入法"),
         WS_CHILD | WS_VISIBLE, S(68), S(15), S(450), S(26), hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_LBL_HEAD)), hInst, nullptr);
     set_font(lbl_head, st.font_title);

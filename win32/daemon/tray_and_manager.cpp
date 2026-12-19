@@ -500,7 +500,7 @@ void TrayAndManager::set_tray_visible(bool visible) {
         nid.uCallbackMessage = WM_APP_TRAY_ICON;
         nid.hIcon = LoadIconW(hinst_, MAKEINTRESOURCEW(100));
         if (!nid.hIcon) nid.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-        wcscpy_s(nid.szTip, L"乌冬五笔86 (Ctrl+Alt+A 快速加词)");
+        wcscpy_s(nid.szTip, L"乌鸫五笔86 (Ctrl+Alt+A 快速加词)");
         tray_added_ = Shell_NotifyIconW(NIM_ADD, &nid) != FALSE;
     } else if (!visible && tray_added_) {
         NOTIFYICONDATAW nid{};
@@ -1025,7 +1025,7 @@ void TrayAndManager::show_tray_menu(const POINT* anchor) {
     AppendMenuW(menu, MF_STRING, ID_TRAY_OPEN_FILE, L"打开自定义词库文件 (user_phrases.txt)");
     AppendMenuW(menu, MF_STRING, ID_TRAY_RELOAD, L"立即重载词库");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, ID_TRAY_EXIT, L"退出乌冬五笔86");
+    AppendMenuW(menu, MF_STRING, ID_TRAY_EXIT, L"退出乌鸫五笔86");
 
     SetForegroundWindow(host_hwnd_);
     TrackPopupMenu(menu, TPM_RIGHTBUTTON, pt.x, pt.y, 0, host_hwnd_, nullptr);
@@ -1044,7 +1044,7 @@ void TrayAndManager::create_manager_window() {
     manager_hwnd_ = CreateWindowExW(
         0,
         kManagerClass,
-        L"乌冬五笔86 工作台",
+        L"乌鸫五笔86 工作台",
         style,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -1165,7 +1165,7 @@ void TrayAndManager::create_manager_window() {
     };
 
     // Header bar
-    make_lbl(ID_MGR_LBL_TITLE, L"乌冬五笔86 工作台", 58, 13, 240, 24, title_font_);
+    make_lbl(ID_MGR_LBL_TITLE, L"乌鸫五笔86 工作台", 58, 13, 240, 24, title_font_);
     make_lbl(ID_MGR_LBL_SUBTITLE, L"自定义词组管理 · 86 自动算码 · 即时试打", 58, 38, 320, 18, small_font_);
 
     mgr_tab_dict_ = make_btn(ID_MGR_TAB_DICT, L"词库与试打", 396, 18, 130, 30);
@@ -1189,7 +1189,7 @@ void TrayAndManager::create_manager_window() {
     // Card 1: Add custom phrase
     make_lbl(0, L"添加自定义词组", 36, 78, 200, 22, section_font_, 0, &tab0_ctrls_);
     make_lbl(ID_MGR_LBL_HINT, L"输入中文自动生成 86 五笔编码", 170, 81, 240, 18, small_font_, 0, &tab0_ctrls_);
-    mgr_edit_phrase_ = make_flat_edit(ID_MGR_PHRASE, L"词组，如：哈基米 / 乌冬五笔", 36, 108, 228, 34, ES_AUTOHSCROLL, nullptr, &tab0_ctrls_);
+    mgr_edit_phrase_ = make_flat_edit(ID_MGR_PHRASE, L"词组，如：哈基米 / 乌鸫五笔", 36, 108, 228, 34, ES_AUTOHSCROLL, nullptr, &tab0_ctrls_);
     mgr_edit_custom_ = make_flat_edit(ID_MGR_CUSTOM, L"自定义编码 (可选)", 274, 108, 132, 34, ES_AUTOHSCROLL, mono_font_, &tab0_ctrls_);
     make_btn(ID_MGR_ADD, L"添加词组", 416, 108, 92, 34, &tab0_ctrls_);
     mgr_lbl_preview_ = make_lbl(ID_MGR_LBL_PREVIEW, L"自动 86 编码预览：等待输入词组...", 36, 154, 472, 22, small_font_, 0, &tab0_ctrls_);
@@ -1242,7 +1242,7 @@ void TrayAndManager::create_manager_window() {
     mgr_edit_bulk_ = make_flat_edit(
         ID_MGR_BULK_EDIT, nullptr, 36, 542, 354, 100,
         WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN, nullptr, &tab0_ctrls_);
-    SetWindowTextW(mgr_edit_bulk_, L"哈基米\r\n乌冬五笔");
+    SetWindowTextW(mgr_edit_bulk_, L"哈基米\r\n乌鸫五笔");
     make_btn(ID_MGR_BULK_ADD, L"批量导入\n自动编码", 400, 542, 108, 100, &tab0_ctrls_);
 
     // Card 4: Instant live typing playground
@@ -1328,7 +1328,7 @@ void TrayAndManager::create_quickadd_window() {
     quickadd_hwnd_ = CreateWindowExW(
         ex_style,
         kQuickAddClass,
-        L"极速加词 — 乌冬五笔86",
+        L"极速加词 — 乌鸫五笔86",
         style,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -1402,7 +1402,7 @@ void TrayAndManager::create_quickadd_window() {
     make_lbl(ID_QA_LBL_SUB, L"Enter 添加 · Esc 取消", 294, 29, 136, 18, small_font_);
 
     make_lbl(0, L"词组", 30, 62, 78, 22);
-    qa_edit_phrase_ = make_flat_edit(ID_QA_PHRASE, L"输入词组，如：哈基米 / 乌冬五笔", 114, 56, 314, 34);
+    qa_edit_phrase_ = make_flat_edit(ID_QA_PHRASE, L"输入词组，如：哈基米 / 乌鸫五笔", 114, 56, 314, 34);
 
     qa_lbl_preview_ = make_lbl(ID_QA_LBL_PREVIEW, L"自动 86 五笔编码：等待输入...", 114, 98, 314, 20, small_font_);
 

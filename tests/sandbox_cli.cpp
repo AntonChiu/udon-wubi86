@@ -124,7 +124,7 @@ int main(int argc, char** argv) {
     user_dict.load(temp_user, dict);
     wubi::WubiEngine engine(dict, user_dict);
 
-    std::cout << "乌冬五笔86 CLI 沙盒 (输入编码敲回车测试，:add 词组 添加自定义词组，:quit 退出)\n";
+    std::cout << "乌鸫五笔86 CLI 沙盒 (输入编码敲回车测试，:add 词组 添加自定义词组，:quit 退出)\n";
     std::string line;
     while (std::cout << "> " && std::getline(std::cin, line)) {
         line = wubi::trim_ascii_ws(line);

@@ -22,7 +22,7 @@ HMODULE g_hInst = nullptr;
 
 namespace {
 
-constexpr wchar_t kProfileDesc[] = L"乌冬五笔86";
+constexpr wchar_t kProfileDesc[] = L"乌鸫五笔86";
 
 class ClassFactory final : public IClassFactory {
 public:

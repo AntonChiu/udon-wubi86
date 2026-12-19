@@ -25,7 +25,7 @@ struct BtnRect {
 };
 
 constexpr BtnRect kBtnRects[6] = {
-    {6.0f, 5.0f, 36.0f, 33.0f},    // 0: Udon bowl logo (drag / workbench)
+    {6.0f, 5.0f, 36.0f, 33.0f},    // 0: Blackbird logo (drag / workbench)
     {40.0f, 5.0f, 76.0f, 33.0f},   // 1: 中 / 英 / A (CapsLock)
     {80.0f, 5.0f, 110.0f, 33.0f},  // 2: 。 / . (Chinese / ASCII punctuation)
     {114.0f, 5.0f, 144.0f, 33.0f}, // 3: 😀 (Emoji grid picker)
@@ -467,54 +467,60 @@ void StatusBarWindow::render() {
 
     const wchar_t* mode_label = caps_lock_ ? L"A" : (chinese_mode_ ? L"中" : L"英");
 
-    // Button 0: Direct2D vector mini Udon Bowl badge
+    // Button 0: Direct2D vector mini Blackbird (A1 upturned-tail silhouette + amber beak)
     {
         const auto& b0 = kBtnRects[0];
         const D2D1_ROUNDED_RECT rr0 = D2D1::RoundedRect(
             D2D1::RectF(b0.left, b0.top, b0.right, b0.bottom), 6.0f, 6.0f);
+        const bool btn0_hot = (hover_btn_ == 0 || pressed_btn_ == 0);
         render_target_->FillRoundedRectangle(
-            rr0, (hover_btn_ == 0 || pressed_btn_ == 0) ? hover_brush.Get() : accent_brush.Get());
+            rr0, btn0_hot ? hover_brush.Get() : accent_brush.Get());
 
-        // Noodle wave arc above bowl
-        Microsoft::WRL::ComPtr<ID2D1PathGeometry> wave_geo;
-        if (SUCCEEDED(d2d_factory_->CreatePathGeometry(wave_geo.GetAddressOf()))) {
+        // Golden-amber wedge beak
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> beak_geo;
+        if (SUCCEEDED(d2d_factory_->CreatePathGeometry(beak_geo.GetAddressOf()))) {
             Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-            if (SUCCEEDED(wave_geo->Open(sink.GetAddressOf()))) {
-                sink->BeginFigure(D2D1::Point2F(13.0f, 15.5f), D2D1_FIGURE_BEGIN_HOLLOW);
-                sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(16.5f, 11.5f),
-                    D2D1::Point2F(21.0f, 17.5f),
-                    D2D1::Point2F(24.5f, 13.0f)));
-                sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(26.5f, 11.5f),
-                    D2D1::Point2F(28.0f, 13.5f),
-                    D2D1::Point2F(29.0f, 15.5f)));
-                sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            if (SUCCEEDED(beak_geo->Open(sink.GetAddressOf()))) {
+                sink->BeginFigure(D2D1::Point2F(26.8f, 13.4f), D2D1_FIGURE_BEGIN_FILLED);
+                sink->AddLine(D2D1::Point2F(31.6f, 14.8f));
+                sink->AddLine(D2D1::Point2F(27.0f, 16.3f));
+                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
                 sink->Close();
-                render_target_->DrawGeometry(
-                    wave_geo.Get(),
-                    (hover_btn_ == 0 || pressed_btn_ == 0) ? accent_brush.Get() : amber_brush.Get(),
-                    2.0f);
+                render_target_->FillGeometry(beak_geo.Get(), amber_brush.Get());
             }
         }
-        // Bowl silhouette (rounded lower cup + rim)
-        Microsoft::WRL::ComPtr<ID2D1PathGeometry> bowl_geo;
-        if (SUCCEEDED(d2d_factory_->CreatePathGeometry(bowl_geo.GetAddressOf()))) {
+        // Upturned-tail Eurasian Blackbird silhouette
+        Microsoft::WRL::ComPtr<ID2D1PathGeometry> bird_geo;
+        if (SUCCEEDED(d2d_factory_->CreatePathGeometry(bird_geo.GetAddressOf()))) {
             Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-            if (SUCCEEDED(bowl_geo->Open(sink.GetAddressOf()))) {
-                sink->BeginFigure(D2D1::Point2F(11.5f, 18.0f), D2D1_FIGURE_BEGIN_FILLED);
-                sink->AddLine(D2D1::Point2F(30.5f, 18.0f));
-                sink->AddArc(D2D1::ArcSegment(
-                    D2D1::Point2F(11.5f, 18.0f),
-                    D2D1::SizeF(9.5f, 9.0f),
-                    0.0f,
-                    D2D1_SWEEP_DIRECTION_CLOCKWISE,
-                    D2D1_ARC_SIZE_SMALL));
+            if (SUCCEEDED(bird_geo->Open(sink.GetAddressOf()))) {
+                sink->BeginFigure(D2D1::Point2F(27.2f, 14.5f), D2D1_FIGURE_BEGIN_FILLED);
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(26.6f, 11.4f),
+                    D2D1::Point2F(23.4f, 10.6f),
+                    D2D1::Point2F(21.3f, 12.2f)));
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(19.7f, 13.5f),
+                    D2D1::Point2F(18.6f, 15.8f),
+                    D2D1::Point2F(16.2f, 17.0f)));
+                sink->AddLine(D2D1::Point2F(10.6f, 13.4f));
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(10.8f, 16.2f),
+                    D2D1::Point2F(12.8f, 18.8f),
+                    D2D1::Point2F(15.2f, 20.6f)));
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(17.0f, 24.4f),
+                    D2D1::Point2F(21.8f, 26.2f),
+                    D2D1::Point2F(25.2f, 23.8f)));
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(27.6f, 22.1f),
+                    D2D1::Point2F(28.0f, 18.2f),
+                    D2D1::Point2F(27.2f, 14.5f)));
                 sink->EndFigure(D2D1_FIGURE_END_CLOSED);
                 sink->Close();
                 render_target_->FillGeometry(
-                    bowl_geo.Get(),
-                    (hover_btn_ == 0 || pressed_btn_ == 0) ? text_brush.Get() : white_brush.Get());
+                    bird_geo.Get(),
+                    btn0_hot ? text_brush.Get() : white_brush.Get());
             }
         }
     }

@@ -7,7 +7,7 @@ function Test-IsAdmin {
 }
 
 if (-not (Test-IsAdmin)) {
-    Write-Host "正在请求管理员权限以卸载 乌冬五笔86..."
+    Write-Host "正在请求管理员权限以卸载 乌鸫五笔86..."
     Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
     exit 0
 }
@@ -50,5 +50,5 @@ if (Test-Path $ProgDir) {
 
 $UserDictPath = Join-Path $env:APPDATA "UdonWubi86\user_phrases.txt"
 Write-Host ""
-Write-Host "[OK] 乌冬五笔86 已从系统卸载。" -ForegroundColor Green
+Write-Host "[OK] 乌鸫五笔86 已从系统卸载。" -ForegroundColor Green
 Write-Host "     您的个人自定义词库已安全保留在: $UserDictPath"

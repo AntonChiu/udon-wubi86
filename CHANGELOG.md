@@ -1,8 +1,20 @@
 # 更新日志 (Changelog)
 
-本文档记录 **乌冬五笔86 (Udon Wubi86)** 各个版本的主要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+本文档记录 **乌鸫五笔86 (Udon Wubi86)** 各个版本的主要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-20
+
+### 变更
+
+- **品牌升级为「乌鸫五笔86 (Udon Wubi86)」**：全面更新 Windows TSF 输入法列表显示名、托盘菜单、工作台、极速加词窗、安装/卸载程序、脚本及文档中的中文品牌名称（英文保留 `Udon Wubi86`）；底层 TSF GUID、`%APPDATA%\UdonWubi86` 词库路径、IPC 管道与卸载注册项保持完全兼容，老用户可直接无损覆盖升级。
+- **全新极简乌鸫视觉图标（墨羽金喙·翘尾版）**：替换多分辨率 `assets/udon.ico`（256～16 px）与 `assets/udon_256.png`，去除旧版文字与复杂插画细节，显著提升 16–32 px 任务栏及托盘可读性；同步修正 `tools/convert_icon.ps1` 默认不再裁切小图底边。
+- **悬浮胶囊状态栏徽标重绘**：将 `status_bar.cpp` 左侧 30×28 Direct2D 矢量按钮由旧版面碗重绘为双路径翘尾乌鸫剪影 + 琥珀金喙，与现有紫韵/琥珀 Win11 Fluent 主题保持一致。
+
+### 新增
+
+- **词库品牌词收录**：在 `data/extra/modern_curated.txt` 增补 `乌鸫`（`qnai`）与 `乌鸫五笔`（`qagt`），保留原有旧词与传统简码顺位。
 
 ## [1.0.3] - 2026-12-18
 
@@ -62,7 +74,8 @@
 - 修复全局 `Shift` / `CapsLock` 切换在 Chromium、Electron 与 Win32 宿主中的触发与状态同步问题，并补充 AppContainer 命名管道权限。
 - 修复中文环境 MSVC `/showIncludes` 导致的增量编译残留、`uninstall -> reinstall -> reboot` 误删新版 DLL，以及英文 CI Runner 下 `compile_dict.py` 输出中文的 `cp1252` 编码异常。
 
-[Unreleased]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/AntonChiu/udon-wubi86/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/AntonChiu/udon-wubi86/compare/v1.0.0...v1.0.1

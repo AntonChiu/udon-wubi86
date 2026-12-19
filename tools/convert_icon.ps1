@@ -3,7 +3,7 @@ param(
     [string]$Source,
     [string]$OutIco = "",
     [string]$OutPng = "",
-    [double]$SmallCropBottomRatio = 0.215
+    [double]$SmallCropBottomRatio = 0.0
 )
 
 $ErrorActionPreference = "Stop"
@@ -197,11 +197,11 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $OutPng) | Out-Nul
 $png256 = Render-PngFrame $fullBmp $srcFullRect 256 $false
 [System.IO.File]::WriteAllBytes($OutPng, $png256)
 
-# Write multi-resolution ICO (PNG-encoded entries: 256, 128, 64 use full; 48, 32, 24, 16 use zoomed rounded crop)
+# Write multi-resolution ICO (PNG-encoded entries: optional zoomed crop only when SmallCropBottomRatio > 0)
 $sizes = @(256, 128, 64, 48, 32, 24, 16)
 $frames = @()
 foreach ($sz in $sizes) {
-    if ($sz -ge 64) {
+    if ($sz -ge 64 -or $SmallCropBottomRatio -le 0.0) {
         $frames += ,@($sz, (Render-PngFrame $fullBmp $srcFullRect $sz $false))
     } else {
         $frames += ,@($sz, (Render-PngFrame $fullBmp $srcSmallRect $sz $true))

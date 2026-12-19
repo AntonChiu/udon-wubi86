@@ -673,7 +673,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     if (!state.dict.load(dict_path, &err)) {
         const std::wstring msg = L"无法加载五笔词库 (" + dict_path.wstring() + L"):\n" +
                                  wubi::win::utf8_to_wide(err);
-        MessageBoxW(nullptr, msg.c_str(), L"乌冬五笔86 启动失败", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, msg.c_str(), L"乌鸫五笔86 启动失败", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }
@@ -692,7 +692,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
 
     wubi::win::CandidateWindow cand_win;
     if (!cand_win.create(hInst)) {
-        MessageBoxW(nullptr, L"无法初始化 Direct2D 候选窗", L"乌冬五笔86", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"无法初始化 Direct2D 候选窗", L"乌鸫五笔86", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }
@@ -710,12 +710,12 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
         cand_win,
         status_bar);
     if (!status_bar.create(hInst, tray_mgr.status_bar_callbacks())) {
-        MessageBoxW(nullptr, L"无法初始化悬浮输入法栏", L"乌冬五笔86", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"无法初始化悬浮输入法栏", L"乌鸫五笔86", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }
     if (!tray_mgr.create(!background_only || show_manager_flag)) {
-        MessageBoxW(nullptr, L"无法初始化托盘与工作台", L"乌冬五笔86", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"无法初始化托盘与工作台", L"乌鸫五笔86", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }
